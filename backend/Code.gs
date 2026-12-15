@@ -6,6 +6,9 @@
  *   busy = comma-separated date ranges, e.g. 2027-06-05/2027-06-06,2027-07-12/2027-07-16
  * To remove someone's answer, delete their row in the sheet.
  * The trip name set from the page is kept in a "Settings" tab.
+ *
+ * The next line limits the script's permission to the one sheet it is attached to.
+ * @OnlyCurrentDoc
  */
 var SHEET_NAME = 'Responses';
 var MAX_PEOPLE = 200;
