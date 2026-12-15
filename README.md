@@ -52,11 +52,13 @@ Trips are ranked by fewest people with a clash, then fewest clashing days, then 
 Until this is done the page runs in preview mode and answers stay in each person's own browser.
 
 1. Create a new Google Sheet (any name).
-2. In the sheet: **Extensions → Apps Script**. Replace the editor contents with [`backend/Code.gs`](backend/Code.gs) and save.
+2. In the sheet: **Extensions → Apps Script**. Delete everything in the editor, paste in the full contents of [`backend/Code.gs`](backend/Code.gs) (open the file and copy all of it, not its name), and save.
 3. **Deploy → New deployment → Web app**. Set *Execute as* **Me** and *Who has access* **Anyone**. Deploy and approve the permission prompt.
 4. Copy the web app URL (ends in `/exec`) into `apiUrl` in [`config.js`](config.js), commit and push.
 
-Answers land in a `Responses` tab, one row per person. Delete a row to remove someone.
+Answers land in a `Responses` tab, one row per person. Delete a row to remove someone. The trip name lives in a `Settings` tab and can be changed from the page with **Rename trip**.
+
+If `backend/Code.gs` changes later: paste the new contents into the editor, then **Deploy → Manage deployments → pencil icon → Version: New version → Deploy**. That keeps the same URL.
 
 Anyone who has the page link can add or overwrite an answer; there are no logins. That is fine for a friend group, but do not post the link publicly.
 

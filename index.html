@@ -28,7 +28,18 @@
       <span class="avatar" id="orgAvatar"></span>
       <span><b id="orgName"></b> has invited you to</span>
     </div>
-    <h1 id="tripTitle"></h1>
+    <div class="title-row">
+      <h1 id="tripTitle"></h1>
+      <button type="button" class="rename" id="editTitle">Rename trip</button>
+    </div>
+    <form class="title-form" id="titleForm" hidden>
+      <label class="label" for="titleInput">Trip name</label>
+      <div class="title-fields">
+        <input class="input" id="titleInput" type="text" maxlength="60" autocomplete="off">
+        <button type="submit" class="btn btn-main" id="titleSave">Save</button>
+        <button type="button" class="rename" id="titleCancel">Cancel</button>
+      </div>
+    </form>
 
     <!-- ===================== My dates ===================== -->
     <section id="viewMine" class="layout">

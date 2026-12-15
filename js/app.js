@@ -36,16 +36,19 @@
   // ---------- storage: shared Google Sheet when configured, this browser otherwise ----------
   const LS_KEY = `whichweekend-responses-${YEAR}`;
   const LS_ME = `whichweekend-me-${YEAR}`;
+  const LS_SETTINGS = `whichweekend-settings-${YEAR}`;
   const encodeBusy = (dates) => toRanges(dates).map(([s, e]) => `${s}/${e}`).join(',');
   const decodeBusy = (str) => fromRanges(String(str || '').split(',').filter(Boolean).map((r) => r.split('/')))
     .filter((d) => d >= FIRST && d <= LAST);
 
   const localStore = {
     async list() {
-      try { return JSON.parse(localStorage.getItem(LS_KEY)) || []; } catch (e) { return []; }
+      const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+      return { responses: read(LS_KEY, []), settings: read(LS_SETTINGS, {}) };
     },
+    async saveSettings(s) { localStorage.setItem(LS_SETTINGS, JSON.stringify(s)); },
     async save(r) {
-      const all = (await this.list()).filter((x) => keyOf(x.name) !== keyOf(r.name));
+      const all = (await this.list()).responses.filter((x) => keyOf(x.name) !== keyOf(r.name));
       all.push({ ...r, updated: new Date().toISOString() });
       localStorage.setItem(LS_KEY, JSON.stringify(all));
     },
@@ -55,23 +58,26 @@
       const res = await fetch(`${C.apiUrl}?t=${Date.now()}`);
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || 'Could not load responses');
-      return data.responses;
+      return { responses: data.responses, settings: data.settings || {} };
     },
-    async save(r) {
+    async post(body) {
       // text/plain keeps this a "simple" request, which Apps Script web apps accept cross-origin.
       const res = await fetch(C.apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'save', ...r }),
+        body: JSON.stringify(body),
       });
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || 'Could not save');
     },
+    save(r) { return this.post({ action: 'save', ...r }); },
+    saveSettings(s) { return this.post({ action: 'settings', ...s }); },
   };
   const store = C.apiUrl ? remoteStore : localStore;
 
   // ---------- state ----------
   const state = {
+    tripName: C.tripName,   // shared; anyone can rename it from the page
     responses: [],          // [{name, busy: [dates], text, updated}]
     busy: new Set(),        // my busy dates
     text: '',               // what I pasted, kept for reference
@@ -456,6 +462,36 @@
   $('editMine').addEventListener('click', () => setView('mine'));
   $('tabGroup').addEventListener('click', () => { setView('group'); refresh().catch(() => {}); });
 
+  // trip name: shown to everyone, editable from the page
+  function renderTitle() {
+    $('tripTitle').textContent = state.tripName;
+    document.title = `${state.tripName.replace(/[^\w\s'&-]/g, '').trim()} · scheduler`;
+  }
+  function showTitleForm(show) {
+    $('titleForm').hidden = !show;
+    document.querySelector('.title-row').hidden = show;
+    if (show) { $('titleInput').value = state.tripName; $('titleInput').focus(); $('titleInput').select(); }
+  }
+  $('editTitle').addEventListener('click', () => showTitleForm(true));
+  $('titleCancel').addEventListener('click', () => showTitleForm(false));
+  $('titleForm').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const name = $('titleInput').value.trim().replace(/\s+/g, ' ').slice(0, 60);
+    if (!name) return toast('The trip needs a name.');
+    $('titleSave').disabled = true;
+    try {
+      await store.saveSettings({ tripName: name });
+      state.tripName = name;
+      renderTitle();
+      showTitleForm(false);
+      toast('Trip renamed for everyone.');
+    } catch (err) {
+      toast(`Could not rename: ${err.message}`);
+    } finally {
+      $('titleSave').disabled = false;
+    }
+  });
+
   let toastTimer;
   function toast(msg) {
     const t = $('toast');
@@ -466,7 +502,8 @@
   }
 
   async function refresh() {
-    const rows = await store.list();
+    const { responses: rows, settings } = await store.list();
+    if (settings.tripName) { state.tripName = String(settings.tripName); renderTitle(); }
     state.responses = rows
       .filter((r) => r && r.name)
       .map((r) => ({ name: String(r.name), busy: decodeBusy(r.busy), text: r.text || '', updated: r.updated }))
@@ -479,8 +516,7 @@
   }
 
   function init() {
-    document.title = `${C.tripName.replace(/[^\w\s'&-]/g, '').trim()} · scheduler`;
-    $('tripTitle').textContent = C.tripName;
+    renderTitle();
     $('orgName').textContent = C.organizer;
     $('orgAvatar').textContent = initials(C.organizer);
     for (const id of ['monthFrom', 'monthTo']) {

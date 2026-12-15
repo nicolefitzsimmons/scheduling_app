@@ -5,6 +5,7 @@
  * Each friend is one row in the "Responses" tab: key | name | busy | text | updated.
  *   busy = comma-separated date ranges, e.g. 2027-06-05/2027-06-06,2027-07-12/2027-07-16
  * To remove someone's answer, delete their row in the sheet.
+ * The trip name set from the page is kept in a "Settings" tab.
  */
 var SHEET_NAME = 'Responses';
 var MAX_PEOPLE = 200;
@@ -18,6 +19,17 @@ function sheet_() {
     sh.getRange('A:E').setNumberFormat('@'); // plain text, so Sheets never reformats dates or names
     sh.appendRow(['key', 'name', 'busy', 'text', 'updated']);
     sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function settingsSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName('Settings');
+  if (!sh) {
+    sh = ss.insertSheet('Settings');
+    sh.getRange('A:B').setNumberFormat('@');
+    sh.getRange(1, 1, 1, 2).setValues([['tripName', '']]);
   }
   return sh;
 }
@@ -36,7 +48,8 @@ function doGet() {
     var responses = rows
       .filter(function (r) { return r[0]; })
       .map(function (r) { return { name: r[1], busy: r[2], text: r[3], updated: r[4] }; });
-    return json_({ ok: true, responses: responses });
+    var tripName = settingsSheet_().getRange(1, 2).getDisplayValue();
+    return json_({ ok: true, responses: responses, settings: { tripName: tripName } });
   } catch (err) {
     return json_({ ok: false, error: String(err) });
   }
@@ -47,6 +60,12 @@ function doPost(e) {
   try {
     lock.waitLock(20000);
     var body = JSON.parse(e.postData.contents);
+    if (body.action === 'settings') {
+      var trip = String(body.tripName || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+      if (!trip) return json_({ ok: false, error: 'Trip name is required' });
+      settingsSheet_().getRange(1, 2).setNumberFormat('@').setValue(trip);
+      return json_({ ok: true });
+    }
     if (body.action !== 'save') return json_({ ok: false, error: 'Unknown action' });
 
     var name = String(body.name || '').trim().replace(/\s+/g, ' ').slice(0, 40);
