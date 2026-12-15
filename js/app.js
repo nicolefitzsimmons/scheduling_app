@@ -107,7 +107,7 @@
     for (let m = 1; m <= 12; m++) {
       container.appendChild(el('div', 'month-name', `${MONTH_NAMES[m - 1]} ${YEAR}`)).id = `${container.id}-m${m}`;
       const grid = container.appendChild(el('div', 'grid'));
-      const lead = (dow(iso(YEAR, m, 1)) + 6) % 7; // Monday-first
+      const lead = dow(iso(YEAR, m, 1)); // Sunday-first
       for (let i = 0; i < lead; i++) grid.appendChild(el('span'));
       for (let d = 1; d <= daysInMonth(YEAR, m); d++) {
         const date = iso(YEAR, m, d);
