@@ -53,10 +53,18 @@
       localStorage.setItem(LS_KEY, JSON.stringify(all));
     },
   };
+  // The sheet answers in JSON. Anything else (a Google error or sign-in page) means the web app
+  // behind apiUrl is not deployed correctly, so say that instead of a raw parsing error.
+  async function readJson(res) {
+    const body = await res.text();
+    try { return JSON.parse(body); } catch (e) {
+      throw new Error('the shared sheet is not answering. Refresh the page; if it keeps happening, tell the organizer');
+    }
+  }
   const remoteStore = {
     async list() {
       const res = await fetch(`${C.apiUrl}?t=${Date.now()}`);
-      const data = await res.json();
+      const data = await readJson(res);
       if (!data.ok) throw new Error(data.error || 'Could not load responses');
       return { responses: data.responses, settings: data.settings || {} };
     },
@@ -67,7 +75,7 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(body),
       });
-      const data = await res.json();
+      const data = await readJson(res);
       if (!data.ok) throw new Error(data.error || 'Could not save');
     },
     save(r) { return this.post({ action: 'save', ...r }); },

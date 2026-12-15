@@ -138,8 +138,15 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="config.js"></script>
-  <script src="js/parser.js"></script>
-  <script src="js/app.js"></script>
+  <script>
+    // Load the settings and code fresh on every visit, so a browser never keeps using an old copy
+    // (for example an old sheet URL) after the site is updated.
+    (function () {
+      var v = Date.now();
+      ['config.js', 'js/parser.js', 'js/app.js'].forEach(function (src) {
+        document.write('<script src="' + src + '?v=' + v + '"><\/script>');
+      });
+    })();
+  </script>
 </body>
 </html>
