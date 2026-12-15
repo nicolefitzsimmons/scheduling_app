@@ -1,7 +1,6 @@
-// Trip settings. Edit these, commit, and the site updates.
+// App settings. Edit these, commit, and the site updates.
+// Trips themselves (names, who is in them) are created from the page and live in the sheet.
 window.TRIP_CONFIG = {
-  tripName: 'Group Trip 2027 ✈️',
-  organizer: 'Nicole',
   year: 2027,
 
   // Paste the Google Apps Script web app URL here (see README, "Connect the shared sheet").

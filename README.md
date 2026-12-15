@@ -1,14 +1,20 @@
 # scheduling_app
 
-A small page for picking 2027 trip dates with friends. Each person says when they are busy, and the page ranks the trips where the most people are free.
+A small page for picking 2027 trip dates with friends. Each person says when they are busy, and the page ranks the dates where the most people are free.
+
+## Trips
+
+The home page lists every trip and has a form to start a new one. Each trip has its own link (`?e=<id>`); use **Copy invite link** on the trip page and send that to the group. **Rename trip** changes the name for everyone.
+
+**A person's dates are saved once, under their name, and reused by every trip they join.** Joining a second trip is name plus one button; nothing is entered again. Changing your dates in one trip changes them in all of them.
 
 ## What friends do
 
-1. Type their name.
-2. Either **tap the calendar** (a Saturday or Sunday blocks the whole weekend, a weekday blocks one day) or **paste a list** of PTO and plans in any format.
+1. Open the trip link and type their name.
+2. Either **tap the calendar** (a Saturday or Sunday blocks the whole weekend, a weekday blocks one day) or **paste a list** of PTO and plans in any format. A list left in the paste box is included when they send.
 3. Press **Send my availability**.
 
-To edit or add later, they open the link again. On the same device their answer is already loaded; on another device they type their name and press **Load my saved dates to edit them**. Then they tap or paste more dates and press **Update my availability**.
+If they already have saved dates (from this trip or another one), the button reads **Join this trip** or **Update my availability** instead. On the same device their dates are already on the calendar; on another device they type their name and can press **Show my saved dates**. Saved dates are never overwritten by a blank calendar: anything new is added to them, and a day is only removed by tapping it off.
 
 ### Pasted lists
 
@@ -56,22 +62,27 @@ Until this is done the page runs in preview mode and answers stay in each person
 3. **Deploy → New deployment → Web app**. Set *Execute as* **Me** and *Who has access* **Anyone**. Deploy and approve the permission prompt.
 4. Copy the web app URL (ends in `/exec`) into `apiUrl` in [`config.js`](config.js), commit and push.
 
-Answers land in a `Responses` tab, one row per person. Delete a row to remove someone. The trip name lives in a `Settings` tab and can be changed from the page with **Rename trip**.
+Everything lands in the `Responses` tab:
+
+- one row per person: their name, busy date ranges, and in `text` the trips they are in, e.g. `{"events":["k7m2xp"],"note":"..."}`
+- one row per trip, named `trip:<id>`, with `text` like `{"name":"Portugal 2027","by":"Nicole"}`
+
+Delete a person's row to remove them everywhere, or a `trip:` row to remove that trip. The `Settings` tab is no longer used.
 
 If `backend/Code.gs` changes later: paste the new contents into the editor, then **Deploy → Manage deployments → pencil icon → Version: New version → Deploy**. That keeps the same URL.
 
-Anyone who has the page link can add or overwrite an answer; there are no logins. That is fine for a friend group, but do not post the link publicly.
+Anyone who has the page link can see all trips, join them, and change answers; there are no logins. That is fine for a friend group, but do not post the link publicly.
 
 ### 2. Put the page online
 
-Repo **Settings → Pages → Deploy from a branch → `main` / root**. The page is then at `https://nicolefitzsimmons.github.io/scheduling_app/`.
+GitHub Pages serves `main` at https://nicolefitzsimmons.github.io/scheduling_app/ (repo **Settings → Pages**). A push to `main` updates it within about a minute.
 
 ## Files
 
 | File | What it is |
 | --- | --- |
 | `index.html`, `styles.css` | the page |
-| `config.js` | trip name, year, trip lengths, sheet URL |
+| `config.js` | year, trip lengths, sheet URL |
 | `js/parser.js` | free-form date reader |
 | `js/app.js` | calendar, saving, ranking |
 | `backend/Code.gs` | Google Apps Script for the shared sheet |

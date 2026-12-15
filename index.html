@@ -13,8 +13,8 @@
 <body>
   <header class="top">
     <div class="wrap top-in">
-      <span class="wordmark">scheduler</span>
-      <nav class="tabs" aria-label="Views">
+      <a class="wordmark" href="./" title="All trips">scheduler</a>
+      <nav class="tabs" id="tabs" aria-label="Views" hidden>
         <button type="button" class="tab" id="tabMine" aria-pressed="true">My dates</button>
         <button type="button" class="tab" id="tabGroup" aria-pressed="false">Best dates <span class="count" id="respCount"></span></button>
       </nav>
@@ -24,13 +24,31 @@
   <main class="wrap">
     <p class="banner" id="banner" hidden></p>
 
-    <div class="invite">
+    <!-- ===================== All trips ===================== -->
+    <section id="viewHome" class="home" hidden>
+      <h1>Trips</h1>
+      <p class="hint">Pick a trip to add your dates, or start a new one. Your dates are saved under your name and carry over to every trip you join, so you only enter them once.</p>
+      <div id="tripList" class="trip-list"></div>
+      <form class="card home-card" id="newTrip">
+        <h3>Start a new trip</h3>
+        <label class="label" for="newTripName">Trip name</label>
+        <input class="input" id="newTripName" type="text" maxlength="60" placeholder="e.g. Portugal 2027" autocomplete="off" required>
+        <label class="label" for="newTripBy">Your name</label>
+        <input class="input" id="newTripBy" type="text" maxlength="40" placeholder="e.g. Jordan" autocomplete="given-name">
+        <button type="submit" class="btn btn-main" id="newTripGo">Create trip</button>
+      </form>
+    </section>
+
+    <div id="eventView" hidden>
+    <div class="invite" id="inviteRow" hidden>
       <span class="avatar" id="orgAvatar"></span>
       <span><b id="orgName"></b> has invited you to</span>
     </div>
     <div class="title-row">
       <h1 id="tripTitle"></h1>
       <button type="button" class="rename" id="editTitle">Rename trip</button>
+      <button type="button" class="rename" id="copyLink">Copy invite link</button>
+      <a class="rename" href="./">All trips</a>
     </div>
     <form class="title-form" id="titleForm" hidden>
       <label class="label" for="titleInput">Trip name</label>
@@ -45,7 +63,7 @@
     <section id="viewMine" class="layout">
       <div class="cal-side">
         <h2>Mark the days you're busy</h2>
-        <p class="hint">Tap a Saturday or Sunday to block the whole weekend. Tap a weekday to block just that day. Tap again to clear. You can come back and change this any time.</p>
+        <p class="hint">Tap a Saturday or Sunday to block the whole weekend. Tap a weekday to block just that day. Tap again to clear. Your dates are saved under your name and shared across every trip you join.</p>
         <div class="dow-row" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span class="we">S</span><span class="we">S</span></div>
         <div id="calMine" class="cal"></div>
       </div>
@@ -134,6 +152,7 @@
         </div>
       </aside>
     </section>
+    </div>
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

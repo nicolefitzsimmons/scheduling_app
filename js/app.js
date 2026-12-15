@@ -36,17 +36,21 @@
   // ---------- storage: shared Google Sheet when configured, this browser otherwise ----------
   const LS_KEY = `whichweekend-responses-${YEAR}`;
   const LS_ME = `whichweekend-me-${YEAR}`;
-  const LS_SETTINGS = `whichweekend-settings-${YEAR}`;
+  // One row per person (name, busy dates, text = {"events": [trip ids], "note": pasted text}) and
+  // one row per trip (name = "trip:<id>", text = {"name": ..., "by": ...}). A person's dates are
+  // stored once and reused by every trip they join.
+  const TRIP_PREFIX = 'trip:';
+  const parseMeta = (text) => {
+    try { const m = JSON.parse(text); return m && typeof m === 'object' ? m : {}; } catch (e) { return { note: String(text || '') }; }
+  };
   const encodeBusy = (dates) => toRanges(dates).map(([s, e]) => `${s}/${e}`).join(',');
   const decodeBusy = (str) => fromRanges(String(str || '').split(',').filter(Boolean).map((r) => r.split('/')))
     .filter((d) => d >= FIRST && d <= LAST);
 
   const localStore = {
     async list() {
-      const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
-      return { responses: read(LS_KEY, []), settings: read(LS_SETTINGS, {}) };
+      try { return { responses: JSON.parse(localStorage.getItem(LS_KEY)) || [] }; } catch (e) { return { responses: [] }; }
     },
-    async saveSettings(s) { localStorage.setItem(LS_SETTINGS, JSON.stringify(s)); },
     async save(r) {
       const all = (await this.list()).responses.filter((x) => keyOf(x.name) !== keyOf(r.name));
       all.push({ ...r, updated: new Date().toISOString() });
@@ -66,7 +70,7 @@
       const res = await fetch(`${C.apiUrl}?t=${Date.now()}`);
       const data = await readJson(res);
       if (!data.ok) throw new Error(data.error || 'Could not load responses');
-      return { responses: data.responses, settings: data.settings || {} };
+      return { responses: data.responses };
     },
     async post(body) {
       // text/plain keeps this a "simple" request, which Apps Script web apps accept cross-origin.
@@ -79,14 +83,15 @@
       if (!data.ok) throw new Error(data.error || 'Could not save');
     },
     save(r) { return this.post({ action: 'save', ...r }); },
-    saveSettings(s) { return this.post({ action: 'settings', ...s }); },
   };
   const store = C.apiUrl ? remoteStore : localStore;
 
   // ---------- state ----------
   const state = {
-    tripName: C.tripName,   // shared; anyone can rename it from the page
-    responses: [],          // [{name, busy: [dates], text, updated}]
+    eventId: (new URLSearchParams(location.search).get('e') || '').toLowerCase(), // which trip this page is
+    events: [],             // every trip: [{id, name, by}]
+    people: [],             // everyone with saved dates: [{name, busy: [dates], events: [ids], note}]
+    responses: [],          // the people in this trip
     busy: new Set(),        // my busy dates
     text: '',               // what I pasted, kept for reference
     loadedKey: null,        // name key of the response currently loaded into the calendar
@@ -212,9 +217,10 @@
     clearTimeout(previewTimer);
     previewTimer = setTimeout(renderPreview, 150);
   });
-  $('pasteAdd').addEventListener('click', () => {
+  // Move the pasted list onto the calendar. Returns how many days it held.
+  function addPasted(quiet) {
     renderPreview();
-    if (!parsed || !parsed.dates.length) return;
+    if (!parsed || !parsed.dates.length) return 0;
     for (const d of parsed.dates) state.busy.add(d);
     const text = $('pasteInput').value.trim();
     state.text = state.text ? `${state.text}\n${text}` : text;
@@ -222,18 +228,27 @@
     $('pasteInput').value = '';
     renderPreview();
     renderMine();
+    if (quiet) return count;
     toast(`Added ${plural(count, 'day')}. Check the calendar and tap anything that looks wrong.`);
     const first = mineTiles.get(Array.from(state.busy).sort()[0]);
     if (first && window.matchMedia('(max-width: 760px)').matches) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  });
+    return count;
+  }
+  $('pasteAdd').addEventListener('click', () => addPasted(false));
 
   // name: edit or add to an earlier answer saved under the same name
   function findResponse(name) {
     const k = keyOf(name);
-    return k ? state.responses.find((r) => keyOf(r.name) === k) : null;
+    return k ? state.people.find((r) => keyOf(r.name) === k) : null;
   }
   const isEditing = () => !!state.loadedKey && state.loadedKey === keyOf($('nameInput').value);
-  const submitLabel = () => (isEditing() ? 'Update my availability' : 'Send my availability');
+  const inThisTrip = (r) => !!r && r.events.includes(state.eventId);
+  function submitLabel() {
+    const r = findResponse($('nameInput').value);
+    if (!r) return 'Send my availability';
+    if (inThisTrip(r)) return 'Update my availability';
+    return isEditing() ? 'Join this trip' : 'Join with my saved dates';
+  }
   function setNote(text, btnLabel, onClick) {
     const note = $('nameNote');
     note.textContent = '';
@@ -246,51 +261,75 @@
       b.addEventListener('click', onClick);
     }
   }
+  // Put someone's saved dates on the calendar, keeping anything already marked there.
+  function mergeSaved(r) {
+    for (const d of r.busy) state.busy.add(d);
+    if (r.note && !state.text.includes(r.note)) state.text = state.text ? `${r.note}\n${state.text}` : r.note;
+    state.loadedKey = keyOf(r.name);
+  }
   function loadResponse(r) {
     const had = state.busy.size;
-    for (const d of r.busy) state.busy.add(d); // keeps anything already marked on the calendar
-    if (r.text && !state.text.includes(r.text)) state.text = state.text ? `${r.text}\n${state.text}` : r.text;
-    state.loadedKey = keyOf(r.name);
+    mergeSaved(r);
     renderMine();
     onNameChange();
     if (had) toast(`Added ${r.name}'s saved dates to what you marked.`);
   }
   function onNameChange() {
     const r = findResponse($('nameInput').value);
+    const days = r ? plural(r.busy.length, 'busy day') : '';
     if (!r) setNote('');
-    else if (isEditing()) {
-      setNote(`Editing ${r.name}'s saved answer (${plural(r.busy.length, 'busy day')}). Tap the calendar or paste more dates, then press Update.`);
+    else if (isEditing() && inThisTrip(r)) {
+      setNote(`Editing ${r.name}'s saved dates (${days}). They are shared across all your trips, so a change here applies everywhere.`);
+    } else if (isEditing()) {
+      setNote(`These are ${r.name}'s saved dates (${days}). Press Join to use them for this trip. No need to enter them again.`);
+    } else if (inThisTrip(r)) {
+      setNote(`${r.name} is already in this trip (${days} saved).`, 'Show my saved dates to edit them', () => loadResponse(r));
     } else {
-      setNote(`${r.name} has already answered.`, 'Load my saved dates to edit them', () => loadResponse(r));
+      setNote(`${r.name} already has saved dates (${days}). Joining uses them here too.`, 'Show my saved dates', () => loadResponse(r));
     }
     $('submitDesk').textContent = $('submitMobile').textContent = submitLabel();
   }
   $('nameInput').addEventListener('input', onNameChange);
 
   async function submit() {
-    const name = $('nameInput').value.trim().replace(/\s+/g, ' ');
-    if (!name) {
+    const typed = $('nameInput').value.trim().replace(/\s+/g, ' ');
+    if (!typed) {
       toast('Add your name first.');
       $('nameInput').focus();
       $('nameInput').scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
     }
-    const pending = $('pasteInput').value.trim();
-    if (pending && !confirm('You have a pasted list that is not added to the calendar yet. Send without it?')) return;
-    const existing = findResponse(name);
-    if (existing && state.loadedKey !== keyOf(name) &&
-        !confirm(`There is already an answer from ${existing.name}, and sending will replace it.\n\nTo add to it instead, press Cancel and use "Load my saved dates".`)) return;
+    if (typed.toLowerCase().startsWith(TRIP_PREFIX)) return toast('Please use a different name.');
+    // A list still sitting in the paste box is included automatically.
+    if ($('pasteInput').value.trim() && !addPasted(true)) {
+      setMode('paste');
+      return toast('We could not find any dates in your pasted list. Fix it or clear the box, then send again.');
+    }
+
+    // Saved dates are never thrown away: if this person already has some and they are not on the
+    // calendar yet, they are added to whatever was just marked.
+    const existing = findResponse(typed);
+    const wasMember = inThisTrip(existing);
+    if (existing && state.loadedKey !== keyOf(typed)) { mergeSaved(existing); renderMine(); }
+    const name = existing ? existing.name : typed;
+    const events = Array.from(new Set([...(existing ? existing.events : []), state.eventId]));
 
     const buttons = [$('submitDesk'), $('submitMobile')];
     buttons.forEach((b) => { b.disabled = true; b.textContent = 'Sending…'; });
     try {
-      await store.save({ name, busy: encodeBusy(Array.from(state.busy)), text: state.text.slice(0, 4000) });
+      await store.save({
+        name,
+        busy: encodeBusy(Array.from(state.busy)),
+        text: JSON.stringify({ events, note: state.text.slice(0, 2000) }),
+      });
       state.loadedKey = keyOf(name);
       try { localStorage.setItem(LS_ME, name); } catch (e) { /* private mode */ }
       await refresh();
       setView('group');
       onNameChange();
-      toast('Saved. You can come back and change it any time.');
+      toast(wasMember ? 'Saved. Your dates are updated in every trip you are in.'
+        : existing ? 'You are in. Your saved dates came with you.'
+        : 'You are in. Your dates will carry over to any other trip you join.');
     } catch (err) {
       toast(`Could not send: ${err.message}. Please try again.`);
     } finally {
@@ -470,26 +509,40 @@
   $('editMine').addEventListener('click', () => setView('mine'));
   $('tabGroup').addEventListener('click', () => { setView('group'); refresh().catch(() => {}); });
 
-  // trip name: shown to everyone, editable from the page
+  // ---------- trips ----------
+  const currentTrip = () => state.events.find((e) => e.id === state.eventId) || null;
+  const tripLink = (id) => `${location.origin}${location.pathname}?e=${id}`;
+  const saveTrip = (t) => store.save({ name: TRIP_PREFIX + t.id, busy: '', text: JSON.stringify({ name: t.name, by: t.by || '' }) });
+  const cleanName = (v, max) => v.trim().replace(/\s+/g, ' ').slice(0, max);
+
   function renderTitle() {
-    $('tripTitle').textContent = state.tripName;
-    document.title = `${state.tripName.replace(/[^\w\s'&-]/g, '').trim()} · scheduler`;
+    const t = currentTrip();
+    if (!t) return;
+    $('tripTitle').textContent = t.name;
+    document.title = `${t.name.replace(/[^\w\s'&-]/g, '').trim()} · scheduler`;
+    $('inviteRow').hidden = !t.by;
+    if (t.by) {
+      $('orgName').textContent = t.by;
+      $('orgAvatar').textContent = initials(t.by);
+      $('orgAvatar').style.background = colorOf(t.by);
+    }
   }
   function showTitleForm(show) {
     $('titleForm').hidden = !show;
     document.querySelector('.title-row').hidden = show;
-    if (show) { $('titleInput').value = state.tripName; $('titleInput').focus(); $('titleInput').select(); }
+    if (show) { $('titleInput').value = currentTrip().name; $('titleInput').focus(); $('titleInput').select(); }
   }
   $('editTitle').addEventListener('click', () => showTitleForm(true));
   $('titleCancel').addEventListener('click', () => showTitleForm(false));
   $('titleForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    const name = $('titleInput').value.trim().replace(/\s+/g, ' ').slice(0, 60);
+    const name = cleanName($('titleInput').value, 60);
     if (!name) return toast('The trip needs a name.');
     $('titleSave').disabled = true;
     try {
-      await store.saveSettings({ tripName: name });
-      state.tripName = name;
+      const t = currentTrip();
+      await saveTrip({ ...t, name });
+      t.name = name;
       renderTitle();
       showTitleForm(false);
       toast('Trip renamed for everyone.');
@@ -497,6 +550,43 @@
       toast(`Could not rename: ${err.message}`);
     } finally {
       $('titleSave').disabled = false;
+    }
+  });
+  $('copyLink').addEventListener('click', async () => {
+    const link = tripLink(state.eventId);
+    try { await navigator.clipboard.writeText(link); toast('Invite link copied. Paste it in the group chat.'); }
+    catch (e) { prompt('Copy this link and send it to your friends:', link); }
+  });
+
+  function renderHome() {
+    const box = $('tripList');
+    box.textContent = '';
+    if (!state.events.length) box.appendChild(el('p', 'empty', 'No trips yet. Start the first one below.'));
+    for (const t of state.events) {
+      const a = box.appendChild(el('a', 'trip'));
+      a.href = `?e=${t.id}`;
+      a.appendChild(el('b', null, t.name));
+      const n = state.people.filter((p) => p.events.includes(t.id)).length;
+      a.appendChild(el('small', null, `${n ? plural(n, 'person').replace('persons', 'people') : 'No one yet'}${t.by ? ` · started by ${t.by}` : ''}`));
+    }
+  }
+  $('newTrip').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const name = cleanName($('newTripName').value, 60);
+    const by = cleanName($('newTripBy').value, 40);
+    if (!name) return toast('Give the trip a name.');
+    const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+    let id = '';
+    do { id = Array.from({ length: 6 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join(''); }
+    while (state.events.some((e) => e.id === id));
+    $('newTripGo').disabled = true;
+    try {
+      await saveTrip({ id, name, by });
+      if (by) { try { if (!localStorage.getItem(LS_ME)) localStorage.setItem(LS_ME, by); } catch (e) { /* private mode */ } }
+      location.href = `?e=${id}`;
+    } catch (err) {
+      toast(`Could not create the trip: ${err.message}`);
+      $('newTripGo').disabled = false;
     }
   });
 
@@ -510,23 +600,43 @@
   }
 
   async function refresh() {
-    const { responses: rows, settings } = await store.list();
-    if (settings.tripName) { state.tripName = String(settings.tripName); renderTitle(); }
-    state.responses = rows
-      .filter((r) => r && r.name)
-      .map((r) => ({ name: String(r.name), busy: decodeBusy(r.busy), text: r.text || '', updated: r.updated }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const { responses: rows } = await store.list();
+    const people = [], events = [];
+    for (const r of rows) {
+      if (!r || !r.name) continue;
+      const name = String(r.name), meta = parseMeta(r.text);
+      if (name.toLowerCase().startsWith(TRIP_PREFIX)) {
+        events.push({ id: name.slice(TRIP_PREFIX.length).toLowerCase(), name: String(meta.name || 'Untitled trip'), by: String(meta.by || '') });
+      } else {
+        people.push({
+          name, busy: decodeBusy(r.busy), updated: r.updated,
+          events: Array.isArray(meta.events) ? meta.events.map(String) : [],
+          note: String(meta.note || ''),
+        });
+      }
+    }
+    state.people = people.sort((a, b) => a.name.localeCompare(b.name));
+    state.events = events.sort((a, b) => a.name.localeCompare(b.name));
+    state.responses = state.people.filter((p) => p.events.includes(state.eventId));
     const list = $('nameList');
     list.textContent = '';
-    for (const r of state.responses) list.appendChild(el('option')).value = r.name;
-    renderPeople();
-    if (!$('viewGroup').hidden) renderGroup();
+    for (const r of state.people) list.appendChild(el('option')).value = r.name;
+
+    const onTrip = !!currentTrip();
+    $('viewHome').hidden = onTrip;
+    $('eventView').hidden = !onTrip;
+    $('tabs').hidden = !onTrip;
+    if (onTrip) {
+      renderTitle();
+      renderPeople();
+      if (!$('viewGroup').hidden) renderGroup();
+    } else {
+      document.title = 'scheduler';
+      renderHome();
+    }
   }
 
   function init() {
-    renderTitle();
-    $('orgName').textContent = C.organizer;
-    $('orgAvatar').textContent = initials(C.organizer);
     for (const id of ['monthFrom', 'monthTo']) {
       MONTH_NAMES.forEach((m, i) => { const o = $(id).appendChild(el('option', null, m.slice(0, 3))); o.value = i + 1; });
     }
@@ -540,10 +650,15 @@
     refresh().then(() => {
       let saved = '';
       try { saved = localStorage.getItem(LS_ME) || ''; } catch (e) { /* private mode */ }
+      if (!currentTrip()) {
+        if (state.eventId) toast('That trip link was not found. Here are the current trips.');
+        if (saved) $('newTripBy').value = saved;
+        return;
+      }
       if (saved) {
         $('nameInput').value = saved;
         const r = findResponse(saved);
-        if (r) loadResponse(r);
+        if (r) loadResponse(r); // saved dates show up without re-entering them
       }
     }).catch((err) => toast(`Could not load answers: ${err.message}`));
   }

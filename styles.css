@@ -67,7 +67,7 @@ button { cursor: pointer; }
 /* ---------- header ---------- */
 .top { border-bottom: 1px solid var(--line); background: var(--bg); position: sticky; top: 0; z-index: 20; }
 .top-in { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; }
-.wordmark { font: 700 19px var(--display); letter-spacing: -.02em; }
+.wordmark { font: 700 19px var(--display); letter-spacing: -.02em; color: inherit; text-decoration: none; }
 .tabs { display: flex; gap: 6px; }
 .tab {
   border: 1px solid var(--line); background: var(--card); border-radius: 999px;
@@ -93,6 +93,15 @@ h1 { font: 700 30px/1.15 var(--display); letter-spacing: -.02em; margin: 14px 0 
 .title-row h1 { margin: 0; }
 .rename { border: 0; background: none; padding: 4px 0; color: var(--muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
 .title-form { margin: 14px 0 22px; }
+.home { max-width: 520px; padding-bottom: 60px; }
+.home h1 { margin: 26px 0 6px; }
+.trip-list { display: grid; gap: 8px; margin: 16px 0 24px; }
+.trip { display: block; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--card); color: inherit; text-decoration: none; box-shadow: 0 1px 0 rgba(20, 18, 10, .04); }
+.trip:hover { border-color: var(--green); }
+.trip b { display: block; font: 700 17px var(--display); }
+.trip small { color: var(--muted); font-size: 13px; }
+.home-card .label { margin-top: 14px; }
+.home-card .btn { margin-top: 18px; }
 .title-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .title-fields .input { flex: 1 1 220px; max-width: 420px; }
 .title-fields .btn { width: auto; padding: 11px 22px; font-size: 15px; }
