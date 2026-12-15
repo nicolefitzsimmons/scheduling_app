@@ -6,7 +6,7 @@ window.TRIP_CONFIG = {
 
   // Paste the Google Apps Script web app URL here (see README, "Connect the shared sheet").
   // While this is empty the app runs in preview mode: responses stay in your own browser.
-  apiUrl: 'https://script.google.com/macros/s/AKfycbxm2i9i7RIqur8ASZeC3tJtGubxmeAQd2BDrp3jBT-3Mf0Mnlw-Jxid4Ih0hcm9lU1OOA/exec',
+  apiUrl: 'https://script.google.com/macros/s/AKfycbyUQpd0JDdSdZJpTLBysuNhJZXx9e69atJiR9yX3BiClXBFFzVor4s5maMQdAvwWPtF-Q/exec',
 
   // Trip lengths offered on the results page. start: 6 = Saturday, 5 = Friday.
   tripLengths: [
