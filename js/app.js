@@ -1,0 +1,486 @@
+(function () {
+  'use strict';
+
+  const C = window.TRIP_CONFIG;
+  const YEAR = C.year;
+  const { parse, util } = window.PlanParser;
+  const { iso, addDays, dow, daysInMonth, daysBetween, toRanges, fromRanges } = util;
+  const FIRST = iso(YEAR, 1, 1), LAST = iso(YEAR, 12, 31);
+  const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  };
+  const fmtDay = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const fmt = (d) => fmtDay.format(util.toDate(d));
+  const fmtRange = (s, e) => (s === e ? fmt(s) : `${fmt(s)} – ${fmt(e)}`);
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const keyOf = (name) => name.trim().toLowerCase().replace(/\s+/g, ' ');
+  const initials = (name) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+  const AVATAR_COLORS = ['#8a5a8f', '#2f6f9f', '#b4532a', '#3d7a5a', '#9a6a16', '#5b5fa8', '#a2446a', '#4a7d86'];
+  const colorOf = (name) => {
+    let h = 0;
+    for (const ch of keyOf(name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return AVATAR_COLORS[h % AVATAR_COLORS.length];
+  };
+  const avatar = (name, small) => {
+    const a = el('span', 'avatar' + (small ? ' sm' : ''), initials(name));
+    a.style.background = colorOf(name);
+    return a;
+  };
+
+  // ---------- storage: shared Google Sheet when configured, this browser otherwise ----------
+  const LS_KEY = `whichweekend-responses-${YEAR}`;
+  const LS_ME = `whichweekend-me-${YEAR}`;
+  const encodeBusy = (dates) => toRanges(dates).map(([s, e]) => `${s}/${e}`).join(',');
+  const decodeBusy = (str) => fromRanges(String(str || '').split(',').filter(Boolean).map((r) => r.split('/')))
+    .filter((d) => d >= FIRST && d <= LAST);
+
+  const localStore = {
+    async list() {
+      try { return JSON.parse(localStorage.getItem(LS_KEY)) || []; } catch (e) { return []; }
+    },
+    async save(r) {
+      const all = (await this.list()).filter((x) => keyOf(x.name) !== keyOf(r.name));
+      all.push({ ...r, updated: new Date().toISOString() });
+      localStorage.setItem(LS_KEY, JSON.stringify(all));
+    },
+  };
+  const remoteStore = {
+    async list() {
+      const res = await fetch(`${C.apiUrl}?t=${Date.now()}`);
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Could not load responses');
+      return data.responses;
+    },
+    async save(r) {
+      // text/plain keeps this a "simple" request, which Apps Script web apps accept cross-origin.
+      const res = await fetch(C.apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'save', ...r }),
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Could not save');
+    },
+  };
+  const store = C.apiUrl ? remoteStore : localStore;
+
+  // ---------- state ----------
+  const state = {
+    responses: [],          // [{name, busy: [dates], text, updated}]
+    busy: new Set(),        // my busy dates
+    text: '',               // what I pasted, kept for reference
+    loadedKey: null,        // name key of the response currently loaded into the calendar
+    preset: C.defaultTripLength,
+    excluded: new Set(),    // name keys left out of the results
+    selected: null,         // [start, end] of the highlighted trip
+    shown: 6,
+  };
+
+  // ---------- calendar ----------
+  function buildCalendar(container) {
+    const tiles = new Map();
+    for (let m = 1; m <= 12; m++) {
+      container.appendChild(el('div', 'month-name', `${MONTH_NAMES[m - 1]} ${YEAR}`)).id = `${container.id}-m${m}`;
+      const grid = container.appendChild(el('div', 'grid'));
+      const lead = (dow(iso(YEAR, m, 1)) + 6) % 7; // Monday-first
+      for (let i = 0; i < lead; i++) grid.appendChild(el('span'));
+      for (let d = 1; d <= daysInMonth(YEAR, m); d++) {
+        const date = iso(YEAR, m, d);
+        const w = dow(date);
+        const b = el('button', 'day' + (w === 0 || w === 6 ? ' we' : ''));
+        b.type = 'button';
+        b.dataset.d = date;
+        b.appendChild(el('span', 'num', String(d)));
+        grid.appendChild(b);
+        tiles.set(date, b);
+      }
+    }
+    return tiles;
+  }
+  const mineTiles = buildCalendar($('calMine'));
+  const groupTiles = buildCalendar($('calGroup'));
+
+  // ---------- my dates ----------
+  function renderMine() {
+    for (const [date, b] of mineTiles) {
+      const on = state.busy.has(date);
+      b.classList.toggle('busy', on);
+      b.setAttribute('aria-pressed', on);
+      b.setAttribute('aria-label', `${fmt(date)}, ${on ? 'busy' : 'free'}`);
+    }
+    const days = state.busy.size;
+    const weekends = new Set();
+    for (const d of state.busy) {
+      const w = dow(d);
+      if (w === 6) weekends.add(d);
+      else if (w === 0) weekends.add(addDays(d, -1));
+    }
+    const sum = $('summary');
+    sum.textContent = '';
+    if (!days) sum.textContent = 'Nothing marked yet. If you are free all year, just send it as is.';
+    else {
+      sum.appendChild(el('b', null, plural(days, 'busy day')));
+      sum.appendChild(document.createTextNode(` marked, touching ${plural(weekends.size, 'weekend')}.`));
+    }
+    $('summaryMobile').textContent = days ? `${plural(days, 'busy day')}, ${plural(weekends.size, 'weekend')}` : 'Nothing marked yet';
+    $('clearAll').hidden = !days;
+  }
+
+  $('calMine').addEventListener('click', (ev) => {
+    const b = ev.target.closest('.day');
+    if (!b) return;
+    const d = b.dataset.d, w = dow(d);
+    const turnOn = !state.busy.has(d);
+    let group = [d];
+    if (w === 6) group = [d, addDays(d, 1)];      // Saturday -> whole weekend
+    else if (w === 0) group = [addDays(d, -1), d]; // Sunday -> whole weekend
+    for (const g of group) {
+      if (g < FIRST || g > LAST) continue;
+      if (turnOn) state.busy.add(g); else state.busy.delete(g);
+    }
+    renderMine();
+  });
+
+  $('clearAll').addEventListener('click', () => {
+    if (!confirm('Clear every date you have marked?')) return;
+    state.busy.clear();
+    state.text = '';
+    renderMine();
+  });
+
+  // tap / paste switch
+  function setMode(mode) {
+    $('modeTap').setAttribute('aria-pressed', mode === 'tap');
+    $('modePaste').setAttribute('aria-pressed', mode === 'paste');
+    $('panelTap').hidden = mode !== 'tap';
+    $('panelPaste').hidden = mode !== 'paste';
+    if (mode === 'paste') $('pasteInput').focus();
+  }
+  $('modeTap').addEventListener('click', () => setMode('tap'));
+  $('modePaste').addEventListener('click', () => setMode('paste'));
+
+  // paste a list
+  let parsed = null;
+  function renderPreview() {
+    const box = $('pastePreview');
+    box.textContent = '';
+    const text = $('pasteInput').value;
+    parsed = text.trim() ? parse(text, YEAR) : null;
+    $('pasteAdd').disabled = !parsed || !parsed.dates.length;
+    $('pasteAdd').textContent = parsed && parsed.dates.length ? `Add ${plural(parsed.dates.length, 'day')} to my calendar` : 'Add to my calendar';
+    if (!parsed) return;
+    if (parsed.items.length) {
+      box.appendChild(el('p', 'preview-title', "Here's what we read:"));
+      const ul = box.appendChild(el('ul'));
+      for (const it of parsed.items) {
+        const li = ul.appendChild(el('li'));
+        li.appendChild(el('span', null, fmtRange(it.start, it.end)));
+        if (it.weekend) li.appendChild(el('span', 'tag', 'whole weekend'));
+      }
+    }
+    const warn = (title, lines) => {
+      if (!lines.length) return;
+      box.appendChild(el('p', 'preview-title', title));
+      const ul = box.appendChild(el('ul'));
+      for (const l of lines) ul.appendChild(el('li', 'warn', l));
+    };
+    warn("Couldn't find a date in:", parsed.unread);
+    warn(`Not in ${YEAR}, skipped:`, parsed.outside);
+  }
+  let previewTimer;
+  $('pasteInput').addEventListener('input', () => {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(renderPreview, 150);
+  });
+  $('pasteAdd').addEventListener('click', () => {
+    renderPreview();
+    if (!parsed || !parsed.dates.length) return;
+    for (const d of parsed.dates) state.busy.add(d);
+    const text = $('pasteInput').value.trim();
+    state.text = state.text ? `${state.text}\n${text}` : text;
+    const count = parsed.dates.length;
+    $('pasteInput').value = '';
+    renderPreview();
+    renderMine();
+    toast(`Added ${plural(count, 'day')}. Check the calendar and tap anything that looks wrong.`);
+    const first = mineTiles.get(Array.from(state.busy).sort()[0]);
+    if (first && window.matchMedia('(max-width: 760px)').matches) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
+
+  // name: pick up an earlier response under the same name
+  function findResponse(name) {
+    const k = keyOf(name);
+    return k ? state.responses.find((r) => keyOf(r.name) === k) : null;
+  }
+  function loadResponse(r) {
+    state.busy = new Set(r.busy);
+    state.text = r.text || '';
+    state.loadedKey = keyOf(r.name);
+    renderMine();
+    const note = $('nameNote');
+    note.hidden = false;
+    note.textContent = `Loaded ${r.name}'s earlier answer. Change anything and send again to update it.`;
+  }
+  function onNameChange() {
+    const r = findResponse($('nameInput').value);
+    if (r && state.loadedKey !== keyOf(r.name) && state.busy.size === 0) loadResponse(r);
+    else if (!r) $('nameNote').hidden = true;
+  }
+  $('nameInput').addEventListener('change', onNameChange);
+
+  async function submit() {
+    const name = $('nameInput').value.trim().replace(/\s+/g, ' ');
+    if (!name) {
+      toast('Add your name first.');
+      $('nameInput').focus();
+      $('nameInput').scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return;
+    }
+    const pending = $('pasteInput').value.trim();
+    if (pending && !confirm('You have a pasted list that is not added to the calendar yet. Send without it?')) return;
+    const existing = findResponse(name);
+    if (existing && state.loadedKey !== keyOf(name) &&
+        !confirm(`There is already an answer from ${existing.name}. Replace it with this one?`)) return;
+
+    const buttons = [$('submitDesk'), $('submitMobile')];
+    buttons.forEach((b) => { b.disabled = true; b.textContent = 'Sending…'; });
+    try {
+      await store.save({ name, busy: encodeBusy(Array.from(state.busy)), text: state.text.slice(0, 4000) });
+      state.loadedKey = keyOf(name);
+      try { localStorage.setItem(LS_ME, name); } catch (e) { /* private mode */ }
+      await refresh();
+      setView('group');
+      toast('Got it, thanks! Here is how the group looks so far.');
+    } catch (err) {
+      toast(`Could not send: ${err.message}. Please try again.`);
+    } finally {
+      buttons.forEach((b) => { b.disabled = false; b.textContent = 'Send my availability'; });
+    }
+  }
+  $('submitDesk').addEventListener('click', submit);
+  $('submitMobile').addEventListener('click', submit);
+
+  // ---------- best dates ----------
+  const includedPeople = () => state.responses.filter((r) => !state.excluded.has(keyOf(r.name)));
+
+  function currentLength() {
+    if (state.preset === 'custom') {
+      const days = Math.min(60, Math.max(1, parseInt($('customDays').value, 10) || 1));
+      return { days, start: parseInt($('customStart').value, 10) };
+    }
+    return C.tripLengths[state.preset];
+  }
+
+  function findWindows() {
+    const { days, start } = currentLength();
+    const people = includedPeople().map((r) => ({ name: r.name, set: new Set(r.busy) }));
+    const from = iso(YEAR, +$('monthFrom').value, 1);
+    const toM = +$('monthTo').value;
+    const to = iso(YEAR, toM, daysInMonth(YEAR, toM));
+    const out = [];
+    for (let s = from; addDays(s, days - 1) <= to; s = addDays(s, 1)) {
+      if (start >= 0 && dow(s) !== start) continue;
+      const e = addDays(s, days - 1);
+      const conflicts = [];
+      let total = 0;
+      for (const p of people) {
+        let n = 0;
+        for (let d = s; d <= e; d = addDays(d, 1)) if (p.set.has(d)) n++;
+        if (n) { conflicts.push({ name: p.name, n }); total += n; }
+      }
+      out.push({ s, e, conflicts, total });
+    }
+    // fewest people with a clash first, then fewest clashing days, then earliest
+    out.sort((a, b) => a.conflicts.length - b.conflicts.length || a.total - b.total || (a.s < b.s ? -1 : 1));
+    return out;
+  }
+
+  function renderChips() {
+    const box = $('lengthChips');
+    box.textContent = '';
+    const add = (id, label, sub) => {
+      const b = box.appendChild(el('button', 'chip'));
+      b.type = 'button';
+      b.setAttribute('aria-pressed', state.preset === id);
+      b.appendChild(el('b', null, label));
+      b.appendChild(el('small', null, sub));
+      b.addEventListener('click', () => {
+        state.preset = id; state.selected = null; state.shown = 6;
+        renderChips(); renderGroup();
+      });
+    };
+    C.tripLengths.forEach((t, i) => add(i, t.label, t.sub));
+    add('custom', 'Custom', 'pick the days');
+    $('customRow').hidden = state.preset !== 'custom';
+  }
+
+  function renderPeople() {
+    const box = $('people');
+    box.textContent = '';
+    $('respCount').textContent = state.responses.length || '';
+    $('whoHint').textContent = state.responses.length > 1 ? 'tap a name to leave them out' : '';
+    if (!state.responses.length) {
+      box.appendChild(el('p', 'empty', 'No answers yet. Add your dates to get things started.'));
+      return;
+    }
+    for (const r of state.responses) {
+      const k = keyOf(r.name);
+      const b = box.appendChild(el('button', 'person'));
+      b.type = 'button';
+      b.setAttribute('aria-pressed', !state.excluded.has(k));
+      b.title = `${plural(r.busy.length, 'busy day')}`;
+      b.appendChild(avatar(r.name, true));
+      b.appendChild(el('span', null, r.name));
+      b.addEventListener('click', () => {
+        if (state.excluded.has(k)) state.excluded.delete(k); else state.excluded.add(k);
+        state.selected = null;
+        renderPeople(); renderGroup();
+      });
+    }
+  }
+
+  function renderHeat() {
+    const people = includedPeople();
+    const total = people.length;
+    const counts = new Map();
+    for (const p of people) for (const d of p.busy) counts.set(d, (counts.get(d) || 0) + 1);
+    for (const [date, b] of groupTiles) {
+      const n = counts.get(date) || 0;
+      b.className = 'day' + (dow(date) === 0 || dow(date) === 6 ? ' we' : '');
+      let label = 'no answers yet';
+      if (total) {
+        if (n === 0) { b.classList.add('h-free'); label = 'everyone free'; }
+        else if (n === total && total > 1) { b.classList.add('h-all'); label = 'everyone busy'; }
+        else { b.classList.add(`h-${Math.min(4, Math.max(1, Math.ceil((n / total) * 4)))}`); label = `${n} of ${total} busy`; }
+      }
+      if (state.selected && date >= state.selected[0] && date <= state.selected[1]) b.classList.add('sel');
+      b.setAttribute('aria-label', `${fmt(date)}, ${label}`);
+      let badge = b.querySelector('.n');
+      if (n && total) {
+        if (!badge) badge = b.appendChild(el('span', 'n'));
+        badge.textContent = n;
+      } else if (badge) badge.remove();
+    }
+  }
+
+  function renderWindows() {
+    const box = $('wins');
+    box.textContent = '';
+    const people = includedPeople();
+    const { days } = currentLength();
+    $('bestTitle').textContent = `Best dates for ${plural(days, 'day')}`;
+    if (!people.length) {
+      box.appendChild(el('p', 'empty', 'Dates will show up here once people answer.'));
+      $('moreWins').hidden = true;
+      return;
+    }
+    const wins = findWindows();
+    if (!wins.length) {
+      box.appendChild(el('p', 'empty', 'No trip of that length fits in those months.'));
+      $('moreWins').hidden = true;
+      return;
+    }
+    for (const w of wins.slice(0, state.shown)) {
+      const b = box.appendChild(el('button', 'win'));
+      b.type = 'button';
+      if (state.selected && state.selected[0] === w.s && state.selected[1] === w.e) b.classList.add('on');
+      b.appendChild(el('div', 'win-dates', fmtRange(w.s, w.e)));
+      const free = people.length - w.conflicts.length;
+      if (!w.conflicts.length) b.appendChild(el('span', 'pill ok', people.length === 1 ? `${people[0].name} is free` : `All ${people.length} free`));
+      else {
+        b.appendChild(el('span', 'pill some', `${free} of ${people.length} free`));
+        b.appendChild(el('div', 'win-who', 'Busy: ' + w.conflicts.map((c) => `${c.name} (${plural(c.n, 'day')})`).join(', ')));
+      }
+      b.addEventListener('click', () => {
+        state.selected = [w.s, w.e];
+        renderHeat(); renderWindows();
+        const tile = groupTiles.get(w.s);
+        if (tile) tile.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      });
+    }
+    $('moreWins').hidden = wins.length <= state.shown;
+  }
+
+  function renderGroup() { renderHeat(); renderWindows(); }
+
+  $('moreWins').addEventListener('click', () => { state.shown += 10; renderWindows(); });
+  for (const id of ['customDays', 'customStart', 'monthFrom', 'monthTo']) {
+    $(id).addEventListener('input', () => { state.selected = null; state.shown = 6; renderGroup(); });
+  }
+  $('calGroup').addEventListener('click', (ev) => {
+    const b = ev.target.closest('.day');
+    if (!b) return;
+    const d = b.dataset.d;
+    const people = includedPeople();
+    if (!people.length) return toast('No answers yet.');
+    const busy = people.filter((p) => p.busy.includes(d)).map((p) => p.name);
+    toast(busy.length ? `${fmt(d)}: ${busy.join(', ')} busy` : `${fmt(d)}: everyone is free`);
+  });
+
+  // ---------- shell ----------
+  function setView(view) {
+    $('viewMine').hidden = view !== 'mine';
+    $('viewGroup').hidden = view !== 'group';
+    $('tabMine').setAttribute('aria-pressed', view === 'mine');
+    $('tabGroup').setAttribute('aria-pressed', view === 'group');
+    window.scrollTo(0, 0);
+    if (view === 'group') { renderPeople(); renderGroup(); }
+  }
+  $('tabMine').addEventListener('click', () => setView('mine'));
+  $('tabGroup').addEventListener('click', () => { setView('group'); refresh().catch(() => {}); });
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 4200);
+  }
+
+  async function refresh() {
+    const rows = await store.list();
+    state.responses = rows
+      .filter((r) => r && r.name)
+      .map((r) => ({ name: String(r.name), busy: decodeBusy(r.busy), text: r.text || '', updated: r.updated }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const list = $('nameList');
+    list.textContent = '';
+    for (const r of state.responses) list.appendChild(el('option')).value = r.name;
+    renderPeople();
+    if (!$('viewGroup').hidden) renderGroup();
+  }
+
+  function init() {
+    document.title = `${C.tripName.replace(/[^\w\s'&-]/g, '').trim()} · whichweekend?`;
+    $('tripTitle').textContent = C.tripName;
+    $('orgName').textContent = C.organizer;
+    $('orgAvatar').textContent = initials(C.organizer);
+    for (const id of ['monthFrom', 'monthTo']) {
+      MONTH_NAMES.forEach((m, i) => { const o = $(id).appendChild(el('option', null, m.slice(0, 3))); o.value = i + 1; });
+    }
+    $('monthTo').value = 12;
+    if (!C.apiUrl) {
+      $('banner').hidden = false;
+      $('banner').textContent = 'Preview mode: answers are only saved in this browser until the shared sheet is connected (see the README).';
+    }
+    renderChips();
+    renderMine();
+    refresh().then(() => {
+      let saved = '';
+      try { saved = localStorage.getItem(LS_ME) || ''; } catch (e) { /* private mode */ }
+      if (saved) {
+        $('nameInput').value = saved;
+        const r = findResponse(saved);
+        if (r) loadResponse(r);
+      }
+    }).catch((err) => toast(`Could not load answers: ${err.message}`));
+  }
+  init();
+})();
