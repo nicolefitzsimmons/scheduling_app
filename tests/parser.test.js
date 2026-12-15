@@ -28,9 +28,15 @@ check('Tuesday June 8 - dentist at 5pm', ['2027-06-08..2027-06-08']);
 // --- Saturday means the whole weekend ---
 check('June 5', ['2027-06-05..2027-06-06'], 'lone Saturday -> Sat+Sun');
 check('6/5', ['2027-06-05..2027-06-06']);
-check('June 6', ['2027-06-06..2027-06-06'], 'lone Sunday stays a single day');
+check('June 6', ['2027-06-05..2027-06-06'], 'lone Sunday -> Sat+Sun');
+check('6/6 brunch', ['2027-06-05..2027-06-06']);
+check('June 6 - June 9', ['2027-06-05..2027-06-09'], 'range starting Sunday gets the Saturday before');
+check('June 6-12', ['2027-06-05..2027-06-13'], 'Sunday to Saturday blocks both weekends');
+check('Easter', ['2027-03-27..2027-03-28'], 'Easter 2027 is a Sunday');
+check('Jan 3', ['2027-01-02..2027-01-03']);
 check('June 3-5', ['2027-06-03..2027-06-06'], 'range ending Saturday gets Sunday');
 check('June 5 - June 9', ['2027-06-05..2027-06-09'], 'range starting Saturday is unchanged');
+check('June 7 - June 11', ['2027-06-07..2027-06-11'], 'Monday to Friday is unchanged');
 assert.strictEqual(parse('June 5', Y).items[0].weekend, true);
 assert.strictEqual(parse('June 8', Y).items[0].weekend, false);
 
@@ -65,7 +71,8 @@ check('Wedding June 8\nBeach trip: July 12-16\n\n9/1', [
 check('week of June 9', ['2027-06-07..2027-06-13'], 'Mon-Sun week containing the date');
 check('weekend of March 3', ['2027-03-06..2027-03-07'], 'next weekend after a Wednesday');
 check('weekend of June 5', ['2027-06-05..2027-06-06']);
-check('all of August', ['2027-08-01..2027-08-31']);
+check('all of August', ['2027-08-01..2027-08-31'], 'Aug 1 is a Sunday, but a whole month stays the month');
+check('all of July', ['2027-07-01..2027-07-31'], 'Jul 31 is a Saturday, same');
 check('August', ['2027-08-01..2027-08-31']);
 check('July through August', ['2027-07-01..2027-08-31']);
 check('Thanksgiving', ['2027-11-25..2027-11-25']);

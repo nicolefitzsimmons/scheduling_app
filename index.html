@@ -34,7 +34,7 @@
     <section id="viewMine" class="layout">
       <div class="cal-side">
         <h2>Mark the days you're busy</h2>
-        <p class="hint">Tap a Saturday or Sunday to block the whole weekend. Tap a weekday to block just that day. Tap again to clear.</p>
+        <p class="hint">Tap a Saturday or Sunday to block the whole weekend. Tap a weekday to block just that day. Tap again to clear. You can come back and change this any time.</p>
         <div class="dow-row" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span class="we">S</span><span class="we">S</span></div>
         <div id="calMine" class="cal"></div>
       </div>
@@ -44,7 +44,7 @@
           <label class="label" for="nameInput">Your name</label>
           <input class="input" id="nameInput" type="text" placeholder="e.g. Jordan" autocomplete="given-name" maxlength="40" list="nameList">
           <datalist id="nameList"></datalist>
-          <p class="note" id="nameNote" hidden></p>
+          <div class="note" id="nameNote" hidden></div>
 
           <div class="seg" role="group" aria-label="How to add dates">
             <button type="button" id="modeTap" aria-pressed="true">Tap the calendar</button>
@@ -115,6 +115,7 @@
 
           <h3>Who's in <span class="muted" id="whoHint"></span></h3>
           <div class="people" id="people"></div>
+          <button type="button" class="btn btn-soft" id="editMine">Edit or add to my dates</button>
 
           <h3 id="bestTitle">Best dates</h3>
           <div class="wins" id="wins" aria-live="polite"></div>

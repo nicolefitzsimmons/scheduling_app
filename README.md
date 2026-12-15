@@ -8,7 +8,7 @@ A small page for picking 2027 trip dates with friends. Each person says when the
 2. Either **tap the calendar** (a Saturday or Sunday blocks the whole weekend, a weekday blocks one day) or **paste a list** of PTO and plans in any format.
 3. Press **Send my availability**.
 
-Coming back later with the same name loads their earlier answer so they can change it.
+To edit or add later, they open the link again. On the same device their answer is already loaded; on another device they type their name and press **Load my saved dates to edit them**. Then they tap or paste more dates and press **Update my availability**.
 
 ### Pasted lists
 
@@ -27,7 +27,7 @@ all of August
 ```
 
 - A date with no year means 2027. `6/5` is read as June 5 (month first).
-- **A Saturday means the whole weekend.** A lone Saturday, or a range that ends on one, also blocks the Sunday.
+- **A weekend is all or nothing**, the same as tapping it. A Saturday also blocks the Sunday, and a Sunday also blocks the Saturday. This applies to single dates and to the first and last day of a range, but not to whole-month entries like `all of August`.
 - The page shows what it read before anything is added, and flags lines it found no date in.
 
 ## Best dates

@@ -7,8 +7,9 @@
  *   March 14th through the 21st            between June 5 and June 9
  *   week of June 14  weekend of March 6    Memorial Day weekend    all of August
  *
- * Rule: if an entry ends on a Saturday (a lone Saturday, or a range ending on
- * one), the Sunday is added too, so the whole weekend counts as busy.
+ * Rule: a weekend is all or nothing, the same as tapping it on the calendar.
+ * An entry that ends on a Saturday also blocks the Sunday, and an entry that
+ * starts on a Sunday also blocks the Saturday before it.
  *
  * Works in the browser (window.PlanParser) and in Node (require).
  */
@@ -256,17 +257,23 @@
       const a = clean[i];
       if (!isPoint(a)) continue;
       let iv = interval(a);
+      let first = a, last = a;
       if (clean[i + 1] && clean[i + 1].t === 'range' && isPoint(clean[i + 2])) {
         const b = clean[i + 2];
         let ivb = interval(b);
         if (iv && ivb && ivb[1] < iv[0] && !b.yx) { b.y += 1; ivb = interval(b); } // Dec 28 - Jan 3
         if (iv && ivb) iv = ivb[1] >= iv[0] ? [iv[0], ivb[1]] : [ivb[0], iv[1]];
         else iv = iv || ivb;
+        if (iv === ivb || (ivb && iv[1] === ivb[1])) last = b;
+        if (ivb && iv[0] === ivb[0]) first = b;
         i += 2;
       }
       if (!iv) continue;
+      // A Saturday or Sunday at either edge blocks the whole weekend, same as tapping one.
+      // Whole-month entries ("all of August") are left exactly as the month.
       let weekend = false;
-      if (dow(iv[1]) === 6) { iv = [iv[0], addDays(iv[1], 1)]; weekend = true; } // Saturday -> whole weekend
+      if (last.t === 'date' && dow(iv[1]) === 6) { iv = [iv[0], addDays(iv[1], 1)]; weekend = true; }
+      if (first.t === 'date' && dow(iv[0]) === 0) { iv = [addDays(iv[0], -1), iv[1]]; weekend = true; }
       items.push({ start: iv[0], end: iv[1], weekend });
     }
     return items;

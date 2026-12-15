@@ -213,26 +213,45 @@
     if (first && window.matchMedia('(max-width: 760px)').matches) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
   });
 
-  // name: pick up an earlier response under the same name
+  // name: edit or add to an earlier answer saved under the same name
   function findResponse(name) {
     const k = keyOf(name);
     return k ? state.responses.find((r) => keyOf(r.name) === k) : null;
   }
+  const isEditing = () => !!state.loadedKey && state.loadedKey === keyOf($('nameInput').value);
+  const submitLabel = () => (isEditing() ? 'Update my availability' : 'Send my availability');
+  function setNote(text, btnLabel, onClick) {
+    const note = $('nameNote');
+    note.textContent = '';
+    note.hidden = !text;
+    if (!text) return;
+    note.appendChild(el('span', null, text));
+    if (btnLabel) {
+      const b = note.appendChild(el('button', null, btnLabel));
+      b.type = 'button';
+      b.addEventListener('click', onClick);
+    }
+  }
   function loadResponse(r) {
-    state.busy = new Set(r.busy);
-    state.text = r.text || '';
+    const had = state.busy.size;
+    for (const d of r.busy) state.busy.add(d); // keeps anything already marked on the calendar
+    if (r.text && !state.text.includes(r.text)) state.text = state.text ? `${r.text}\n${state.text}` : r.text;
     state.loadedKey = keyOf(r.name);
     renderMine();
-    const note = $('nameNote');
-    note.hidden = false;
-    note.textContent = `Loaded ${r.name}'s earlier answer. Change anything and send again to update it.`;
+    onNameChange();
+    if (had) toast(`Added ${r.name}'s saved dates to what you marked.`);
   }
   function onNameChange() {
     const r = findResponse($('nameInput').value);
-    if (r && state.loadedKey !== keyOf(r.name) && state.busy.size === 0) loadResponse(r);
-    else if (!r) $('nameNote').hidden = true;
+    if (!r) setNote('');
+    else if (isEditing()) {
+      setNote(`Editing ${r.name}'s saved answer (${plural(r.busy.length, 'busy day')}). Tap the calendar or paste more dates, then press Update.`);
+    } else {
+      setNote(`${r.name} has already answered.`, 'Load my saved dates to edit them', () => loadResponse(r));
+    }
+    $('submitDesk').textContent = $('submitMobile').textContent = submitLabel();
   }
-  $('nameInput').addEventListener('change', onNameChange);
+  $('nameInput').addEventListener('input', onNameChange);
 
   async function submit() {
     const name = $('nameInput').value.trim().replace(/\s+/g, ' ');
@@ -246,7 +265,7 @@
     if (pending && !confirm('You have a pasted list that is not added to the calendar yet. Send without it?')) return;
     const existing = findResponse(name);
     if (existing && state.loadedKey !== keyOf(name) &&
-        !confirm(`There is already an answer from ${existing.name}. Replace it with this one?`)) return;
+        !confirm(`There is already an answer from ${existing.name}, and sending will replace it.\n\nTo add to it instead, press Cancel and use "Load my saved dates".`)) return;
 
     const buttons = [$('submitDesk'), $('submitMobile')];
     buttons.forEach((b) => { b.disabled = true; b.textContent = 'Sending…'; });
@@ -256,11 +275,12 @@
       try { localStorage.setItem(LS_ME, name); } catch (e) { /* private mode */ }
       await refresh();
       setView('group');
-      toast('Got it, thanks! Here is how the group looks so far.');
+      onNameChange();
+      toast('Saved. You can come back and change it any time.');
     } catch (err) {
       toast(`Could not send: ${err.message}. Please try again.`);
     } finally {
-      buttons.forEach((b) => { b.disabled = false; b.textContent = 'Send my availability'; });
+      buttons.forEach((b) => { b.disabled = false; b.textContent = submitLabel(); });
     }
   }
   $('submitDesk').addEventListener('click', submit);
@@ -433,6 +453,7 @@
     if (view === 'group') { renderPeople(); renderGroup(); }
   }
   $('tabMine').addEventListener('click', () => setView('mine'));
+  $('editMine').addEventListener('click', () => setView('mine'));
   $('tabGroup').addEventListener('click', () => { setView('group'); refresh().catch(() => {}); });
 
   let toastTimer;
