@@ -458,7 +458,7 @@
   }
 
   function init() {
-    document.title = `${C.tripName.replace(/[^\w\s'&-]/g, '').trim()} · whichweekend?`;
+    document.title = `${C.tripName.replace(/[^\w\s'&-]/g, '').trim()} · scheduler`;
     $('tripTitle').textContent = C.tripName;
     $('orgName').textContent = C.organizer;
     $('orgAvatar').textContent = initials(C.organizer);
