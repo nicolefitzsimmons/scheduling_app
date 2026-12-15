@@ -607,7 +607,7 @@
       const name = String(r.name), meta = parseMeta(r.text);
       if (name.toLowerCase().startsWith(TRIP_PREFIX)) {
         events.push({ id: name.slice(TRIP_PREFIX.length).toLowerCase(), name: String(meta.name || 'Untitled trip'), by: String(meta.by || '') });
-      } else {
+      } else if (r.busy || r.text) { // a fully blank row is a removed person
         people.push({
           name, busy: decodeBusy(r.busy), updated: r.updated,
           events: Array.isArray(meta.events) ? meta.events.map(String) : [],
