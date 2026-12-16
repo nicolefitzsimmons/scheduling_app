@@ -1,6 +1,20 @@
 (function () {
   'use strict';
 
+  // The code is always loaded fresh, but a browser can keep an older copy of the page itself for
+  // a few minutes after an update. If the two do not match, starting up fails; reload the page
+  // once so the browser fetches the current one, instead of leaving a blank screen.
+  let started = false;
+  window.addEventListener('error', () => {
+    if (started) return;
+    try {
+      const key = 'scheduler-reloaded', last = Number(sessionStorage.getItem(key) || 0);
+      if (Date.now() - last < 60000) return; // already tried, do not loop
+      sessionStorage.setItem(key, String(Date.now()));
+      location.reload();
+    } catch (e) { /* storage blocked: nothing more to try */ }
+  });
+
   const C = window.TRIP_CONFIG;
   const YEAR = C.year;
   const { parse, util } = window.PlanParser;
@@ -864,4 +878,5 @@
   }
   $('loadingRetry').addEventListener('click', () => location.reload());
   init();
+  started = true;
 })();
