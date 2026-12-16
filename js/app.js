@@ -663,7 +663,71 @@
     catch (e) { prompt('Copy this link and send it to your friends:', link); }
   });
 
+  // ---------- managing people ----------
+  // A person's row keeps their dates; "events" lists the trips they are in. Taking a trip out of
+  // that list removes them from the trip and leaves their dates alone.
+  const people = (n) => plural(n, 'person').replace('persons', 'people');
+  const savePerson = (p, events) => store.save({
+    name: p.name, busy: encodeBusy(p.busy), text: JSON.stringify({ events, note: p.note }),
+  });
+  function manageRow(p, detail, label, onClick) {
+    const row = el('div', 'manage-row');
+    row.appendChild(avatar(p.name, true));
+    const who = row.appendChild(el('span', 'who'));
+    who.appendChild(el('b', null, p.name));
+    who.appendChild(el('small', null, detail));
+    const b = row.appendChild(el('button', null, label));
+    b.type = 'button';
+    b.setAttribute('aria-label', `${label} ${p.name}`);
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      try { await onClick(); } catch (err) { toast(`Could not do that: ${err.message}. Please try again.`); }
+      b.disabled = false;
+    });
+    return row;
+  }
+  function renderMembers() {
+    const box = $('memberList');
+    box.textContent = '';
+    if (!state.responses.length) box.appendChild(el('p', 'hint', 'No one has joined this trip yet.'));
+    for (const p of state.responses) {
+      box.appendChild(manageRow(p, plural(p.busy.length, 'busy day'), 'Remove', async () => {
+        if (!confirm(`Remove ${p.name} from ${currentTrip().name}? Their saved dates are kept for other trips.`)) return;
+        await refresh(); // work from the latest copy so nothing they just sent is lost
+        const fresh = findResponse(p.name);
+        if (fresh) await savePerson(fresh, fresh.events.filter((id) => id !== state.eventId));
+        state.excluded.delete(keyOf(p.name));
+        await refresh();
+        onNameChange();
+        toast(`${p.name} is out of this trip. Their dates are still saved.`);
+      }));
+    }
+  }
+  $('managePeople').addEventListener('click', () => {
+    const open = $('managePanel').hidden;
+    $('managePanel').hidden = !open;
+    $('managePeople').setAttribute('aria-expanded', open);
+    if (open) renderMembers();
+  });
+  function renderPeopleList() {
+    const box = $('peopleList');
+    box.textContent = '';
+    if (!state.people.length) box.appendChild(el('p', 'hint', 'No one has saved dates yet.'));
+    for (const p of state.people) {
+      const trips = state.events.filter((t) => p.events.includes(t.id)).map((t) => t.name);
+      const detail = `${plural(p.busy.length, 'busy day')} · ${trips.length ? `in ${trips.join(', ')}` : 'not in a trip'}`;
+      box.appendChild(manageRow(p, detail, 'Delete', async () => {
+        if (!confirm(`Delete ${p.name} and their saved dates from every trip? This cannot be undone.`)) return;
+        await store.save({ name: p.name, busy: '', text: '' }); // a blank row is a removed person
+        try { if (keyOf(localStorage.getItem(LS_ME) || '') === keyOf(p.name)) localStorage.removeItem(LS_ME); } catch (e) { /* private mode */ }
+        await refresh();
+        toast(`${p.name} was deleted.`);
+      }));
+    }
+  }
+
   function renderHome() {
+    renderPeopleList();
     const box = $('tripList');
     box.textContent = '';
     if (!state.events.length) box.appendChild(el('p', 'empty', 'No trips yet. Start the first one below.'));
@@ -672,7 +736,7 @@
       a.href = `?e=${t.id}`;
       a.appendChild(el('b', null, t.name));
       const n = state.people.filter((p) => p.events.includes(t.id)).length;
-      a.appendChild(el('small', null, `${n ? plural(n, 'person').replace('persons', 'people') : 'No one yet'}${t.by ? ` · started by ${t.by}` : ''}`));
+      a.appendChild(el('small', null, `${n ? people(n) : 'No one yet'}${t.by ? ` · started by ${t.by}` : ''}`));
     }
   }
   $('newTrip').addEventListener('submit', async (ev) => {
@@ -734,6 +798,7 @@
     if (onTrip) {
       renderTitle();
       renderPeople();
+      if (!$('managePanel').hidden) renderMembers();
       if (!$('viewGroup').hidden) renderGroup();
     } else {
       document.title = 'scheduler';

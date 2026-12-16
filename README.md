@@ -103,3 +103,8 @@ One-time setup, done by the site owner:
 5. Copy the client ID (ends in `.apps.googleusercontent.com`) into `googleClientId` in [`config.js`](config.js).
 
 Because the app is not verified by Google, friends see a "Google hasn't verified this app" screen and continue through **Advanced**. Unverified apps are limited to 100 people. Sign-in does not work inside in-app browsers (Instagram, Messenger); the link has to be opened in Safari or Chrome.
+
+## Removing people
+
+- **From one trip:** open the trip, **Manage people → Remove**. They leave that trip; their saved dates stay for other trips.
+- **Completely:** on the home page, **People → Delete**. This blanks their row in the sheet (the app ignores blank rows).

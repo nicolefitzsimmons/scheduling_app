@@ -268,3 +268,15 @@ textarea.input { resize: vertical; min-height: 130px; font-size: 15px; line-heig
 .policy ul { padding-left: 20px; }
 .policy a { color: var(--green-dark); text-underline-offset: 3px; }
 @media (max-width: 760px) { .foot { padding-bottom: 110px; } }
+
+/* ---------- managing people ---------- */
+.people-h { margin: 36px 0 4px; }
+.manage { max-width: 520px; margin: 0 0 24px; }
+.manage-list { display: grid; gap: 6px; }
+.manage-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); }
+.manage-row .who { flex: 1; min-width: 0; }
+.manage-row .who b { display: block; overflow-wrap: anywhere; }
+.manage-row .who small { color: var(--muted); font-size: 12.5px; }
+.manage-row button { flex: none; border: 1.5px solid var(--line); background: transparent; color: var(--busy); border-radius: 999px; padding: 6px 12px; font-weight: 600; font-size: 13px; }
+.manage-row button:hover { border-color: var(--busy); }
+.manage-row button:disabled { opacity: .5; }

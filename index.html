@@ -37,6 +37,10 @@
         <input class="input" id="newTripBy" type="text" maxlength="40" placeholder="e.g. Jordan" autocomplete="given-name">
         <button type="submit" class="btn btn-main" id="newTripGo">Create trip</button>
       </form>
+
+      <h2 class="people-h">People</h2>
+      <p class="hint">Everyone with saved dates. Their dates stay here even when they are not in a trip, ready for the next one they join.</p>
+      <div id="peopleList" class="manage-list"></div>
     </section>
 
     <div id="eventView" hidden>
@@ -48,6 +52,7 @@
       <h1 id="tripTitle"></h1>
       <button type="button" class="rename" id="editTitle">Rename trip</button>
       <button type="button" class="rename" id="copyLink">Copy invite link</button>
+      <button type="button" class="rename" id="managePeople" aria-expanded="false">Manage people</button>
       <a class="rename" href="./">All trips</a>
     </div>
     <form class="title-form" id="titleForm" hidden>
@@ -58,6 +63,12 @@
         <button type="button" class="rename" id="titleCancel">Cancel</button>
       </div>
     </form>
+
+    <div class="card manage" id="managePanel" hidden>
+      <h3>People in this trip</h3>
+      <p class="hint">Removing someone takes them out of this trip only. Their saved dates are kept for other trips.</p>
+      <div id="memberList" class="manage-list"></div>
+    </div>
 
     <!-- ===================== My dates ===================== -->
     <section id="viewMine" class="layout">
