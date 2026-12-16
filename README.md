@@ -89,3 +89,17 @@ GitHub Pages serves `main` at https://nicolefitzsimmons.github.io/scheduling_app
 | `tests/parser.test.js` | parser checks: `node tests/parser.test.js` |
 
 Run locally with `python3 -m http.server` in this folder, then open http://localhost:8000.
+
+## Connect Google Calendar (optional)
+
+This turns on a **Connect Google Calendar** button in the Import calendar tab, so people can sign in with Google (works on a phone) instead of exporting a file. The app reads the year's events from the calendars they own, in their browser, lists them with checkboxes, and saves only the dates they add. Access is dropped straight after reading.
+
+One-time setup, done by the site owner:
+
+1. Go to <https://console.cloud.google.com/>, create a project (any name).
+2. **APIs & Services → Library**: search for **Google Calendar API** and enable it.
+3. **APIs & Services → OAuth consent screen** (Google Auth Platform): choose **External**, fill in the app name and your email, and add the scope `.../auth/calendar.readonly`. Then **publish** the app (move it from Testing to In production) so people other than you can sign in.
+4. **Credentials → Create credentials → OAuth client ID → Web application**. Under **Authorized JavaScript origins** add the site's origin, for example `https://nicolefitzsimmons.github.io` (no path, no trailing slash).
+5. Copy the client ID (ends in `.apps.googleusercontent.com`) into `googleClientId` in [`config.js`](config.js).
+
+Because the app is not verified by Google, friends see a "Google hasn't verified this app" screen and continue through **Advanced**. Unverified apps are limited to 100 people. Sign-in does not work inside in-app browsers (Instagram, Messenger); the link has to be opened in Safari or Chrome.

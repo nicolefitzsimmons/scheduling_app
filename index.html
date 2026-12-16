@@ -93,12 +93,16 @@
           </div>
 
           <div id="panelFile" hidden>
-            <p class="hint">In Google Calendar on a computer, open <b>Settings → Import &amp; export → Export</b>, then choose the downloaded file here. Apple Calendar and Outlook exports (.ics) work too.</p>
+            <div id="googleBlock" hidden>
+              <button type="button" class="btn btn-soft file-btn" id="googleConnect">Connect Google Calendar</button>
+              <p class="hint file-or">Sign in with Google and pick which events make you busy. Works on a phone.</p>
+            </div>
+            <p class="hint" id="fileHint">In Google Calendar on a computer, open <b>Settings → Import &amp; export → Export</b>, then choose the downloaded file here. Apple Calendar and Outlook exports (.ics) work too.</p>
             <label class="btn btn-soft file-btn" for="fileInput">Choose calendar file</label>
             <input id="fileInput" class="visually-hidden" type="file" accept=".ics,.zip,text/calendar,application/zip">
             <div id="filePreview" class="preview" aria-live="polite"></div>
             <button type="button" class="btn btn-soft" id="fileAdd" hidden>Add to my calendar</button>
-            <p class="hint file-privacy">The file is read on your device. Only the days you add are saved, never event names.</p>
+            <p class="hint file-privacy">Your calendar is read on your device and not kept. Only the days you add are saved, never event names.</p>
           </div>
 
           <p class="summary" id="summary"></p>
@@ -172,7 +176,7 @@
     // (for example an old sheet URL) after the site is updated.
     (function () {
       var v = Date.now();
-      ['config.js', 'js/parser.js', 'js/ics.js', 'js/app.js'].forEach(function (src) {
+      ['config.js', 'js/parser.js', 'js/ics.js', 'js/gcal.js', 'js/app.js'].forEach(function (src) {
         document.write('<script src="' + src + '?v=' + v + '"><\/script>');
       });
     })();

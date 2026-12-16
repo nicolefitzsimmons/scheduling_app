@@ -7,6 +7,10 @@ window.TRIP_CONFIG = {
   // While this is empty the app runs in preview mode: responses stay in your own browser.
   apiUrl: 'https://script.google.com/macros/s/AKfycbyUQpd0JDdSdZJpTLBysuNhJZXx9e69atJiR9yX3BiClXBFFzVor4s5maMQdAvwWPtF-Q/exec',
 
+  // Optional: a Google sign-in client ID turns on the "Connect Google Calendar" button
+  // (see README, "Connect Google Calendar"). Leave empty to offer file import only.
+  googleClientId: '',
+
   // Trip lengths offered on the results page. start: 6 = Saturday, 5 = Friday.
   tripLengths: [
     { label: 'Weekend', sub: '2 days', days: 2, start: 6 },

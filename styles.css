@@ -194,6 +194,7 @@ textarea.input { resize: vertical; min-height: 130px; font-size: 15px; line-heig
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .file-btn { text-align: center; cursor: pointer; margin-top: 0; }
 #fileInput:focus-visible + .preview, .file-btn:focus-within { outline: 2px solid var(--green); outline-offset: 2px; }
+.file-or { margin: 8px 0 16px; }
 .file-privacy { margin: 12px 0 0; }
 .preview .pick { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; align-items: start; cursor: pointer; }
 .preview .pick input { margin: 3px 0 0; accent-color: var(--green); grid-row: span 2; }

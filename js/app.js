@@ -305,6 +305,28 @@
       renderFile(err && err.message ? err.message : 'That file could not be read.');
     }
   });
+  // connect Google Calendar (only offered when a sign-in client ID is configured)
+  if (C.googleClientId) {
+    $('googleBlock').hidden = false;
+    $('fileHint').textContent = 'Or export a file from any calendar (.ics, or the .zip Google gives you) and choose it here.';
+    window.GoogleCal.prepare();
+    $('googleConnect').addEventListener('click', async () => {
+      const btn = $('googleConnect');
+      btn.disabled = true;
+      btn.textContent = 'Waiting for Google…';
+      fileEvents = [];
+      try {
+        const events = await window.GoogleCal.connect(C.googleClientId, YEAR);
+        fileEvents = events.map((e) => Object.assign(e, { on: isAway(e) }));
+        renderFile(fileEvents.length ? '' : `Your calendar has nothing in ${YEAR} yet.`);
+      } catch (err) {
+        renderFile(err && err.message ? err.message : 'Could not read your Google Calendar.');
+      }
+      btn.disabled = false;
+      btn.textContent = 'Connect Google Calendar';
+    });
+  }
+
   // Move the ticked events onto the calendar. Returns how many days they covered.
   function addFile(quiet) {
     const dates = fileDates();
