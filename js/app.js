@@ -734,6 +734,24 @@
         toast(`${p.name} is out of this trip. Their dates are still saved.`);
       }));
     }
+    // people with saved dates who are not in this trip yet
+    const others = state.people.filter((p) => !p.events.includes(state.eventId));
+    box.appendChild(el('h3', 'manage-sub', 'Add someone'));
+    if (!others.length) box.appendChild(el('p', 'hint', 'Everyone with saved dates is already in this trip.'));
+    for (const p of others) {
+      box.appendChild(manageRow(p, plural(p.busy.length, 'busy day'), 'Add', async () => {
+        await refresh(); // work from the latest copy so nothing they just sent is lost
+        const fresh = findResponse(p.name);
+        if (fresh) await savePerson(fresh, Array.from(new Set([...fresh.events, state.eventId])));
+        await refresh();
+        onNameChange();
+        toast(`${p.name} is in this trip, with their saved dates.`);
+      })).classList.add('add');
+    }
+    const more = box.appendChild(el('p', 'hint manage-new'));
+    more.appendChild(document.createTextNode('Someone without saved dates? '));
+    more.appendChild(el('a', null, 'Add their dates first')).href = '?dates';
+    more.appendChild(document.createTextNode(', then add them here.'));
   }
   $('managePeople').addEventListener('click', () => {
     const open = $('managePanel').hidden;
