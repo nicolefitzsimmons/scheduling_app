@@ -78,6 +78,7 @@
           <div class="seg" role="group" aria-label="How to add dates">
             <button type="button" id="modeTap" aria-pressed="true">Tap the calendar</button>
             <button type="button" id="modePaste" aria-pressed="false">Paste a list</button>
+            <button type="button" id="modeFile" aria-pressed="false">Import calendar</button>
           </div>
 
           <div id="panelTap">
@@ -89,6 +90,15 @@
             <textarea class="input" id="pasteInput" rows="6" placeholder="Any format works, for example:&#10;Mar 12-20 Japan&#10;6/5 wedding&#10;July 3rd through the 11th&#10;Memorial Day weekend&#10;week of Oct 4"></textarea>
             <div id="pastePreview" class="preview" aria-live="polite"></div>
             <button type="button" class="btn btn-soft" id="pasteAdd" disabled>Add to my calendar</button>
+          </div>
+
+          <div id="panelFile" hidden>
+            <p class="hint">In Google Calendar on a computer, open <b>Settings → Import &amp; export → Export</b>, then choose the downloaded file here. Apple Calendar and Outlook exports (.ics) work too.</p>
+            <label class="btn btn-soft file-btn" for="fileInput">Choose calendar file</label>
+            <input id="fileInput" class="visually-hidden" type="file" accept=".ics,.zip,text/calendar,application/zip">
+            <div id="filePreview" class="preview" aria-live="polite"></div>
+            <button type="button" class="btn btn-soft" id="fileAdd" hidden>Add to my calendar</button>
+            <p class="hint file-privacy">The file is read on your device. Only the days you add are saved, never event names.</p>
           </div>
 
           <p class="summary" id="summary"></p>
@@ -162,7 +172,7 @@
     // (for example an old sheet URL) after the site is updated.
     (function () {
       var v = Date.now();
-      ['config.js', 'js/parser.js', 'js/app.js'].forEach(function (src) {
+      ['config.js', 'js/parser.js', 'js/ics.js', 'js/app.js'].forEach(function (src) {
         document.write('<script src="' + src + '?v=' + v + '"><\/script>');
       });
     })();

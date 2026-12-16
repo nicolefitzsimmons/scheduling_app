@@ -11,7 +11,7 @@ The home page lists every trip and has a form to start a new one. Each trip has 
 ## What friends do
 
 1. Open the trip link and type their name.
-2. Either **tap the calendar** (a Saturday or Sunday blocks the whole weekend, a weekday blocks one day) or **paste a list** of PTO and plans in any format. A list left in the paste box is included when they send.
+2. Either **tap the calendar** (a Saturday or Sunday blocks the whole weekend, a weekday blocks one day) or **paste a list** of PTO and plans in any format, or **import a calendar** file (Google Calendar: Settings → Import & export → Export; any `.ics` or the `.zip` Google gives you). Imported events are listed so they can tick the ones that make them busy; all-day and multi-day events are ticked to start with, and only the dates are saved, never event names. A list left in the paste box is included when they send.
 3. Press **Send my availability**.
 
 If they already have saved dates (from this trip or another one), the button reads **Join this trip** or **Update my availability** instead. On the same device their dates are already on the calendar; on another device they type their name and can press **Show my saved dates**. Saved dates are never overwritten by a blank calendar: anything new is added to them, and a day is only removed by tapping it off.

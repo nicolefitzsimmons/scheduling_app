@@ -177,12 +177,15 @@
   function setMode(mode) {
     $('modeTap').setAttribute('aria-pressed', mode === 'tap');
     $('modePaste').setAttribute('aria-pressed', mode === 'paste');
+    $('modeFile').setAttribute('aria-pressed', mode === 'file');
     $('panelTap').hidden = mode !== 'tap';
     $('panelPaste').hidden = mode !== 'paste';
+    $('panelFile').hidden = mode !== 'file';
     if (mode === 'paste') $('pasteInput').focus();
   }
   $('modeTap').addEventListener('click', () => setMode('tap'));
   $('modePaste').addEventListener('click', () => setMode('paste'));
+  $('modeFile').addEventListener('click', () => setMode('file'));
 
   // paste a list
   let parsed = null;
@@ -235,6 +238,85 @@
     return count;
   }
   $('pasteAdd').addEventListener('click', () => addPasted(false));
+
+  // import a calendar file: list its events, the person ticks the ones that make them busy
+  let fileEvents = []; // [{ summary, allDay, repeats, spans, on }]
+  const isAway = (e) => !e.repeats && (e.allDay || e.spans[0][0] !== e.spans[0][1]);
+  function fileDates() {
+    const dates = new Set();
+    for (const e of fileEvents) {
+      if (!e.on) continue;
+      for (let [a, b] of e.spans) {
+        if (dow(b) === 6) b = addDays(b, 1);   // same weekend rule as tapping
+        if (dow(a) === 0) a = addDays(a, -1);
+        for (let d = a; d <= b; d = addDays(d, 1)) if (d >= FIRST && d <= LAST) dates.add(d);
+      }
+    }
+    return dates;
+  }
+  function renderFileButton() {
+    const n = fileDates().size;
+    $('fileAdd').hidden = !fileEvents.length;
+    $('fileAdd').disabled = !n;
+    $('fileAdd').textContent = n ? `Add ${plural(n, 'day')} to my calendar` : 'Tick the events that make you busy';
+  }
+  function renderFile(message) {
+    const box = $('filePreview');
+    box.textContent = '';
+    if (message) box.appendChild(el('p', 'preview-title', message));
+    const row = (e) => {
+      const li = el('li');
+      const label = li.appendChild(el('label', 'pick'));
+      const cb = label.appendChild(el('input'));
+      cb.type = 'checkbox';
+      cb.checked = e.on;
+      cb.addEventListener('change', () => { e.on = cb.checked; renderFileButton(); });
+      label.appendChild(el('span', 'what', e.summary));
+      label.appendChild(el('span', 'when', e.repeats
+        ? `Repeats, ${plural(e.spans.length, 'time')} in ${YEAR}, from ${fmt(e.spans[0][0])}`
+        : fmtRange(e.spans[0][0], e.spans[0][1])));
+      return li;
+    };
+    const away = fileEvents.filter(isAway), other = fileEvents.filter((e) => !isAway(e));
+    if (away.length) {
+      box.appendChild(el('p', 'preview-title', 'All-day and multi-day events. Untick any that leave you free:'));
+      const ul = box.appendChild(el('ul', 'scroll'));
+      for (const e of away) ul.appendChild(row(e));
+    }
+    if (other.length) {
+      const det = box.appendChild(el('details'));
+      det.appendChild(el('summary', null, `${plural(other.length, 'other event')} (appointments and repeating). Tick any that make you busy`));
+      const ul = det.appendChild(el('ul', 'scroll'));
+      for (const e of other) ul.appendChild(row(e));
+    }
+    renderFileButton();
+  }
+  $('fileInput').addEventListener('change', async (ev) => {
+    const file = ev.target.files[0];
+    ev.target.value = ''; // so the same file can be chosen again
+    if (!file) return;
+    fileEvents = [];
+    try {
+      const text = await window.CalendarFile.readFile(file);
+      if (!/BEGIN:VCALENDAR/i.test(text)) return renderFile('That does not look like a calendar file. Export one from your calendar and try again.');
+      fileEvents = window.CalendarFile.parse(text, YEAR).map((e) => Object.assign(e, { on: isAway(e) }));
+      renderFile(fileEvents.length ? '' : `That calendar has nothing in ${YEAR} yet.`);
+    } catch (err) {
+      renderFile(err && err.message ? err.message : 'That file could not be read.');
+    }
+  });
+  // Move the ticked events onto the calendar. Returns how many days they covered.
+  function addFile(quiet) {
+    const dates = fileDates();
+    if (!dates.size) return 0;
+    for (const d of dates) state.busy.add(d);
+    fileEvents = [];
+    renderFile('');
+    renderMine();
+    if (!quiet) toast(`Added ${plural(dates.size, 'day')}. Check the calendar and tap anything that looks wrong.`);
+    return dates.size;
+  }
+  $('fileAdd').addEventListener('click', () => addFile(false));
 
   // name: edit or add to an earlier answer saved under the same name
   function findResponse(name) {
@@ -305,6 +387,7 @@
       setMode('paste');
       return toast('We could not find any dates in your pasted list. Fix it or clear the box, then send again.');
     }
+    addFile(true); // so are ticked events from an imported calendar
 
     // Saved dates are never thrown away: if this person already has some and they are not on the
     // calendar yet, they are added to whatever was just marked.
