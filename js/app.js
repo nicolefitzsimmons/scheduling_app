@@ -792,6 +792,7 @@
     for (const r of state.people) list.appendChild(el('option')).value = r.name;
 
     const onTrip = !!currentTrip();
+    $('loading').hidden = true;
     $('viewHome').hidden = onTrip;
     $('eventView').hidden = !onTrip;
     $('tabs').hidden = !onTrip;
@@ -830,7 +831,13 @@
         const r = findResponse(saved);
         if (r) loadResponse(r); // saved dates show up without re-entering them
       }
-    }).catch((err) => toast(`Could not load answers: ${err.message}`));
+    }).catch((err) => {
+      // Nothing to show yet, so say so on the page instead of leaving it blank.
+      $('loading').hidden = false;
+      $('loadingText').textContent = `Could not load: ${err.message}.`;
+      $('loadingRetry').hidden = false;
+    });
   }
+  $('loadingRetry').addEventListener('click', () => location.reload());
   init();
 })();
