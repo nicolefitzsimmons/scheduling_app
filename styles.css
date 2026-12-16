@@ -257,3 +257,13 @@ textarea.input { resize: vertical; min-height: 130px; font-size: 15px; line-heig
   .mobile-sum { font-size: 12px; color: var(--muted); max-width: 40%; }
   .toast { bottom: 84px; }
 }
+
+/* ---------- footer and privacy page ---------- */
+.foot { padding: 0 20px 28px; font-size: 13px; }
+.foot a { color: var(--muted); text-underline-offset: 3px; }
+.policy { max-width: 640px; padding-bottom: 60px; line-height: 1.55; }
+.policy h2 { margin: 28px 0 8px; }
+.policy p, .policy ul { margin: 0 0 12px; }
+.policy ul { padding-left: 20px; }
+.policy a { color: var(--green-dark); text-underline-offset: 3px; }
+@media (max-width: 760px) { .foot { padding-bottom: 110px; } }
