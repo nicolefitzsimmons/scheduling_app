@@ -9,7 +9,7 @@ window.TRIP_CONFIG = {
 
   // Optional: a Google sign-in client ID turns on the "Connect Google Calendar" button
   // (see README, "Connect Google Calendar"). Leave empty to offer file import only.
-  googleClientId: '',
+  googleClientId: '614999553029-tfln47bvnvjtdpostnj9039svf788o4q.apps.googleusercontent.com',
 
   // Trip lengths offered on the results page. start: 6 = Saturday, 5 = Friday.
   tripLengths: [
