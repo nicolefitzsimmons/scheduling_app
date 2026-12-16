@@ -89,6 +89,7 @@
   // ---------- state ----------
   const state = {
     eventId: (new URLSearchParams(location.search).get('e') || '').toLowerCase(), // which trip this page is
+    solo: false,            // the "my dates" page: saving dates without joining a trip
     events: [],             // every trip: [{id, name, by}]
     people: [],             // everyone with saved dates: [{name, busy: [dates], events: [ids], note}]
     responses: [],          // the people in this trip
@@ -349,6 +350,7 @@
   const inThisTrip = (r) => !!r && r.events.includes(state.eventId);
   function submitLabel() {
     const r = findResponse($('nameInput').value);
+    if (state.solo) return r ? 'Update my dates' : 'Save my dates';
     if (!r) return 'Send my availability';
     if (inThisTrip(r)) return 'Update my availability';
     return isEditing() ? 'Join this trip' : 'Join with my saved dates';
@@ -382,7 +384,11 @@
     const r = findResponse($('nameInput').value);
     const days = r ? plural(r.busy.length, 'busy day') : '';
     if (!r) setNote('');
-    else if (isEditing() && inThisTrip(r)) {
+    else if (state.solo && isEditing()) {
+      setNote(`Editing ${r.name}'s saved dates (${days}). A change here applies to every trip they are in.`);
+    } else if (state.solo) {
+      setNote(`${r.name} already has saved dates (${days}).`, 'Show my saved dates to edit them', () => loadResponse(r));
+    } else if (isEditing() && inThisTrip(r)) {
       setNote(`Editing ${r.name}'s saved dates (${days}). They are shared across all your trips, so a change here applies everywhere.`);
     } else if (isEditing()) {
       setNote(`These are ${r.name}'s saved dates (${days}). Press Join to use them for this trip. No need to enter them again.`);
@@ -417,7 +423,7 @@
     const wasMember = inThisTrip(existing);
     if (existing && state.loadedKey !== keyOf(typed)) { mergeSaved(existing); renderMine(); }
     const name = existing ? existing.name : typed;
-    const events = Array.from(new Set([...(existing ? existing.events : []), state.eventId]));
+    const events = Array.from(new Set([...(existing ? existing.events : []), ...(state.solo ? [] : [state.eventId])]));
 
     const buttons = [$('submitDesk'), $('submitMobile')];
     buttons.forEach((b) => { b.disabled = true; b.textContent = 'Sending…'; });
@@ -428,11 +434,12 @@
         text: JSON.stringify({ events, note: state.text.slice(0, 2000) }),
       });
       state.loadedKey = keyOf(name);
-      try { localStorage.setItem(LS_ME, name); } catch (e) { /* private mode */ }
+      // On the trip-less page someone may be entering a friend's dates, so keep who "me" is.
+      try { if (!state.solo || !localStorage.getItem(LS_ME)) localStorage.setItem(LS_ME, name); } catch (e) { /* private mode */ }
       await refresh();
-      setView('group');
+      if (!state.solo) setView('group');
       onNameChange();
-      toast(wasMember ? 'Saved. Your dates are updated in every trip you are in.'
+      toast(state.solo ? 'Saved. Your dates are ready for any trip you join.' : wasMember ? 'Saved. Your dates are updated in every trip you are in.'
         : existing ? 'You are in. Your saved dates came with you.'
         : 'You are in. Your dates will carry over to any other trip you join.');
     } catch (err) {
@@ -622,6 +629,12 @@
 
   function renderTitle() {
     const t = currentTrip();
+    for (const id of ['editTitle', 'copyLink', 'managePeople']) $(id).hidden = !t;
+    if (!t && state.solo) {
+      $('tripTitle').textContent = 'My dates';
+      document.title = 'My dates · scheduler';
+      $('inviteRow').hidden = true;
+    }
     if (!t) return;
     $('tripTitle').textContent = t.name;
     document.title = `${t.name.replace(/[^\w\s'&-]/g, '').trim()} · scheduler`;
@@ -670,12 +683,17 @@
   const savePerson = (p, events) => store.save({
     name: p.name, busy: encodeBusy(p.busy), text: JSON.stringify({ events, note: p.note }),
   });
-  function manageRow(p, detail, label, onClick) {
+  function manageRow(p, detail, label, onClick, editHref) {
     const row = el('div', 'manage-row');
     row.appendChild(avatar(p.name, true));
     const who = row.appendChild(el('span', 'who'));
     who.appendChild(el('b', null, p.name));
     who.appendChild(el('small', null, detail));
+    if (editHref) {
+      const a = row.appendChild(el('a', 'edit', 'Edit dates'));
+      a.href = editHref;
+      a.setAttribute('aria-label', `Edit dates for ${p.name}`);
+    }
     const b = row.appendChild(el('button', null, label));
     b.type = 'button';
     b.setAttribute('aria-label', `${label} ${p.name}`);
@@ -722,7 +740,7 @@
         try { if (keyOf(localStorage.getItem(LS_ME) || '') === keyOf(p.name)) localStorage.removeItem(LS_ME); } catch (e) { /* private mode */ }
         await refresh();
         toast(`${p.name} was deleted.`);
-      }));
+      }, `?dates=${encodeURIComponent(p.name)}`));
     }
   }
 
@@ -791,12 +809,16 @@
     list.textContent = '';
     for (const r of state.people) list.appendChild(el('option')).value = r.name;
 
+    state.solo = !currentTrip() && new URLSearchParams(location.search).has('dates');
     const onTrip = !!currentTrip();
     $('loading').hidden = true;
-    $('viewHome').hidden = onTrip;
-    $('eventView').hidden = !onTrip;
+    $('viewHome').hidden = onTrip || state.solo;
+    $('eventView').hidden = !onTrip && !state.solo;
     $('tabs').hidden = !onTrip;
-    if (onTrip) {
+    if (state.solo) {
+      renderTitle();
+      $('submitDesk').textContent = $('submitMobile').textContent = submitLabel();
+    } else if (onTrip) {
       renderTitle();
       renderPeople();
       if (!$('managePanel').hidden) renderMembers();
@@ -821,11 +843,13 @@
     refresh().then(() => {
       let saved = '';
       try { saved = localStorage.getItem(LS_ME) || ''; } catch (e) { /* private mode */ }
-      if (!currentTrip()) {
+      if (state.solo) saved = new URLSearchParams(location.search).get('dates') || saved;
+      else if (!currentTrip()) {
         if (state.eventId) toast('That trip link was not found. Here are the current trips.');
         if (saved) $('newTripBy').value = saved;
         return;
       }
+      onNameChange();
       if (saved) {
         $('nameInput').value = saved;
         const r = findResponse(saved);

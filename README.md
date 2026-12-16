@@ -108,3 +108,7 @@ Because the app is not verified by Google, friends see a "Google hasn't verified
 
 - **From one trip:** open the trip, **Manage people → Remove**. They leave that trip; their saved dates stay for other trips.
 - **Completely:** on the home page, **People → Delete**. This blanks their row in the sheet (the app ignores blank rows).
+
+## Dates without a trip
+
+On the home page, **People → Add my dates** opens a calendar that is not tied to any trip (`?dates`). Dates saved there wait under the person's name and come along when they join a trip. **Edit dates** next to a name opens the same page for that person.

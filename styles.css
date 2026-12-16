@@ -284,3 +284,5 @@ textarea.input { resize: vertical; min-height: 130px; font-size: 15px; line-heig
 /* ---------- first load ---------- */
 .loading { padding: 60px 0; text-align: center; color: var(--muted); }
 .loading .btn { width: auto; margin: 12px auto 0; padding: 10px 24px; }
+.manage-row .edit { flex: none; color: var(--green-dark); font-weight: 600; font-size: 13px; text-underline-offset: 3px; }
+.add-dates { display: block; text-align: center; text-decoration: none; margin-top: 12px; }
