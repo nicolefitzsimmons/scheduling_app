@@ -819,9 +819,6 @@
     state.people = people.sort((a, b) => a.name.localeCompare(b.name));
     state.events = events.sort((a, b) => a.name.localeCompare(b.name));
     state.responses = state.people.filter((p) => p.events.includes(state.eventId));
-    const list = $('nameList');
-    list.textContent = '';
-    for (const r of state.people) list.appendChild(el('option')).value = r.name;
 
     state.solo = !currentTrip() && new URLSearchParams(location.search).has('dates');
     const onTrip = !!currentTrip();
